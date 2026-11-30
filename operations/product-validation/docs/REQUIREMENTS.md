@@ -25,13 +25,15 @@ Source: user-supplied validation plan `OSVP_Contrib.Partners_v2_S5-02_revised.xl
 | 04 Precipitation | Emilia-Romagna, Lazio and Sicily gauge networks | 30 hourly productions | Relative RMSE ≤20% | ≥90% |
 | 05 Snow cover | Sentinel-2 SCL | 15 acquisitions; 5 per sub-AOI | F1 ≥0.80 | >80% |
 | 06 Cloud cover | MSG/SEVIRI Cloud Mask | 30 hourly productions | F1 ≥0.80 | ≥90% |
-| 07 CH4 | GOSAT FTS L3 CH4 | Up to 3 usable months | Relative RMSE ≤20% | >80% |
-| 08 CO2 | GOSAT FTS L3 CO2 | Up to 3 usable months | Relative RMSE ≤20% | >80% |
+| 07 CH4 | GOSAT FTS L3 CH4 | Up to 3 usable months | Relative RMSE ≤20% | >90% |
+| 08 CO2 | GOSAT FTS L3 CO2 | Up to 3 usable months | Relative RMSE ≤20% | >90% |
 | 09 AOD | AERONET | 15 station-days; 5 per sub-AOI | Relative RMSE ≤30% | >80% |
 | 10 Downscaled LST | Landsat 8/9 | 15 acquisitions; 5 per land sub-AOI | Relative RMSE ≤20% | ≥90% |
 | 11 Downscaled SST | Landsat 8/9 | 15 acquisitions; 5 per marine sub-AOI | Relative RMSE ≤20% | >80% |
 
 CH4/CO2 availability is not a mandatory three-month minimum. A usable month requires ≥20% of Italy AOI covered by valid GOSAT cells and, where possible, coverage in at least two sub-AOIs. Include all valid spatial matchups within that month. Month validity and KPI periodicity are separate decisions.
+
+User decision on 2026-11-25: the operational positional target for products 07 and 08 is updated from >80% to >90%, aligned with their metadata and the Marketplace. Validation has not yet been run. The original workbook extraction remains unchanged in `config/validation_plan_source.json` for provenance.
 
 ## Metric definitions implemented in the foundation
 

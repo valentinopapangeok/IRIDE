@@ -105,7 +105,7 @@ class SnowAODTests(unittest.TestCase):
             save_json(base/'cache/reference/sentinel2/index.json',{'days':{'2026-10-05':{'candidate_count':1,'scenes':[record]}}})
             d=Delivery('S5-02-05','synthetic','v1',str(product),'2026-10-05T00:00:00+00:00')
             adapter=SnowAdapter(config,base);out=adapter.validate(d,config['products'][d.product],base)
-            self.assertEqual(out.status,'DIAGNOSTIC');self.assertEqual(out.samples,[])
+            self.assertEqual(out.status,'PROCESSED');self.assertEqual(out.samples,[])
             self.assertEqual(out.metrics['f1'],.5);self.assertEqual(out.metrics['n'],4)
             with patch('s5validation.snow.snow_collocate',side_effect=AssertionError('recomputed')):
                 self.assertEqual(adapter.validate(d,config['products'][d.product],base).metrics,out.metrics)

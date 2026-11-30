@@ -11,7 +11,8 @@ all eleven products. Products 10 and 11 use all same-day mandatory Sentinel-3
 SL_2_LST/SL_2_WST native geolocation points against their 300 m downscaled
 output-cell footprints; Landsat remains thematic reference data.
 
-Thermal and snow results are currently **DIAGNOSTIC**; operative circular AOD comparisons use **PROCESSED**. Neither status counts as accepted campaign acquisitions or establishes overall compliance. Solar ERA5 uses PROCESSED under the explicitly adopted reference-only method; the constant-DNI within-hour approximation and sensitivity estimates remain recorded. Operational KPI dates and geographic distribution are now reported separately from legacy reference-sample accounting; see [KPI counting](docs/KPI_COUNTING.md). The shipped campaign is **1 October–31 December 2026**. Thermal rRMSE uses the absolute mean paired reference temperature **in Celsius**; this convention is explicit and scale dependent.
+
+Snow and operative circular AOD comparisons use **PROCESSED** under their adopted operational methods. Thermal results remain **DIAGNOSTIC**. Neither status counts as accepted campaign acquisitions or establishes overall compliance. Solar ERA5 uses PROCESSED under the explicitly adopted reference-only method; the constant-DNI within-hour approximation and sensitivity estimates remain recorded. Operational KPI dates and geographic distribution are now reported separately from legacy reference-sample accounting; see [KPI counting](docs/KPI_COUNTING.md). The shipped campaign is **1 October–31 December 2026**. Thermal rRMSE uses the absolute mean paired reference temperature **in Celsius**; this convention is explicit and scale dependent.
 
 ## Quick start
 

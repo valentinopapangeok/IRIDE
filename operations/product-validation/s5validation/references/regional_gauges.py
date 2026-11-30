@@ -99,6 +99,10 @@ def _refresh_regional_gauges(config,base,workdir,deliveries):
         if not matches:
             response=session.get(base_url+'/api/requests',params={'id':job['request_id'],'archived':'true'},timeout=(15,60));response.raise_for_status()
             matches=[r for r in response.json() if str(r['id'])==str(job['request_id'])]
+        if not matches:
+            job.update(status='REMOTE_OUTPUT_UNAVAILABLE',missing_detected_at=datetime.now(timezone.utc).isoformat())
+            save_json(path,index)
+            continue
         if len(matches)!=1:raise ValueError('MeteoHub extraction ID not uniquely listed')
         remote=matches[0];state=remote['status']
         if state=='SUCCESS':
@@ -128,7 +132,7 @@ def _refresh_regional_gauges(config,base,workdir,deliveries):
         else:job['status']=state
         save_json(path,index)
     if policy.get('archive_verified_remote_extracts',False):
-        archive_cached_extracts(session,base_url,index,path)
+        archive_cached_extracts(session,base_url,index,path,policy)
     # A pending or failed request remains explicit. Do not fill the provider quota
     # by submitting more jobs while the first extraction has not been resolved.
     pending=[j for j in index['jobs'] if j['status'] not in ('SUCCESS','REMOTE_OUTPUT_UNAVAILABLE','SUPERSEDED')]
@@ -188,7 +192,7 @@ def _refresh_regional_gauges(config,base,workdir,deliveries):
     return {'new_downloaded_references':downloaded,'reused_references':len(targets)-len(missing_targets),'pending_requests':len(pending),'missing_hours':len(missing),'missing_region_hours':len(missing_targets),'request_unit':'region-hour' if screened else 'hour','selection_complete':not missing_targets and not pending}
 
 
-def archive_cached_extracts(session,base_url,index,path):
+def archive_cached_extracts(session,base_url,index,path,policy=None):
     """Explicitly opted-in cleanup: keep remote request metadata and ALL local files.
 
     Only successful, checksum-verified pipeline receipts whose request identity
@@ -196,9 +200,13 @@ def archive_cached_extracts(session,base_url,index,path):
     """
     archived=0
     for job in index.get('jobs',[]):
-        if job.get('status')!='SUCCESS' or job.get('remote_archived_at'):continue
+        if job.get('status')!='SUCCESS' or job.get('remote_archived_at') or job.get('remote_deleted_at'):continue
         payload=job.get('payload',{})
-        if not payload.get('request_name','').startswith('IRIDE_validation_gauges_'):
+        if not payload.get('request_name'):
+            # Legacy/synthetic cache entries have no provider identity and are
+            # not eligible for remote cleanup, but must not block local reuse.
+            continue
+        if not payload['request_name'].startswith('IRIDE_validation_gauges_'):
             raise ValueError('Refusing cleanup of an unrecognized extraction')
         signature=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
         if signature!=job.get('signature') or not verified(job):raise ValueError('Refusing cleanup without verified local cache and receipt')
@@ -217,12 +225,18 @@ def archive_cached_extracts(session,base_url,index,path):
         if not same:raise ValueError('Cleanup remote request does not match the locally retained receipt')
         # Keep the evidence before the irreversible server file removal. The raw
         # data remain at exactly their existing local path, checksum unchanged.
-        receipt=Path(path).parent/'archive_receipts'/f'{int(job["request_id"])}.json'
+        delete_remote=bool((policy or {}).get('delete_verified_remote_extracts'))
+        receipt_dir=Path(path).parent/('delete_receipts' if delete_remote else 'archive_receipts')
+        receipt=receipt_dir/f'{int(job["request_id"])}.json'
         save_json(receipt,{'request_id':job['request_id'],'payload':payload,'sha256':job['sha256'],'local_file':job['file'],
             'remote_name':remote['name'],'remote_fileoutput':remote.get('fileoutput'),'remote_args':args})
-        if remote.get('status')!='ARCHIVED':
-            if remote.get('status')!='SUCCESS':raise ValueError('Only a successful remote extract may be archived')
-            response=session.put(base_url+f'/api/requests/{int(job["request_id"])}',timeout=(15,60));response.raise_for_status()
-        job['remote_archived_at']=datetime.now(timezone.utc).isoformat();job['archive_receipt']=str(receipt.resolve())
+        if delete_remote:
+            response=session.delete(base_url+f'/api/requests/{int(job["request_id"])}',timeout=(15,60));response.raise_for_status()
+            job['remote_deleted_at']=datetime.now(timezone.utc).isoformat();job['delete_receipt']=str(receipt.resolve())
+        else:
+            if remote.get('status')!='ARCHIVED':
+                if remote.get('status')!='SUCCESS':raise ValueError('Only a successful remote extract may be archived')
+                response=session.put(base_url+f'/api/requests/{int(job["request_id"])}',timeout=(15,60));response.raise_for_status()
+            job['remote_archived_at']=datetime.now(timezone.utc).isoformat();job['archive_receipt']=str(receipt.resolve())
         save_json(path,index);archived+=1
     return archived

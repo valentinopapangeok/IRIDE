@@ -2,7 +2,7 @@
 
 `main.py` discovers every in-campaign snow delivery and downloads only the Sentinel-2 L2A **SCL** tiles intersecting the bundled Italy land AOI on each delivery's UTC date. Public Planetary Computer STAC and short-lived signing are used; no additional account is needed. Signed URLs and secrets are never persisted. The product is explicitly mapped from its delivered style: **0 no snow, 1 snow**; nodata is masked, unexpected classes fail instead of being silently remapped.
 
-The default method is **draft and DIAGNOSTIC**. Same-day matching is appropriate for an initial comparison but is not a confirmed acquisition-time tolerance for a daily composite. All scene searches, unsigned metadata, verified file receipts and revisions remain under the workdir. Public reference errors are reported; cached inputs can still support diagnostic processing.
+The Sentinel-2 SCL method is the adopted operational Snow comparison and produces **PROCESSED** outcomes. Same-day matching is the configured acquisition-time rule for the daily composite. All scene searches, unsigned metadata, verified file receipts and revisions remain under the workdir. Public reference errors are reported and cached inputs are reused.
 
 ## Draft QA and spatial support
 
@@ -18,7 +18,7 @@ Each revision/method folder contains per-scene pair archives, pooled `paired_dat
 
 F1 is the required thematic metric (target ≥0.8). Precision, recall, accuracy, IoU and false-alarm ratio are diagnostic. With no positive snow in either input, F1 is **unavailable**, not automatically 1. A snow-free comparison can remain useful evidence but does not independently establish snow detection performance. Pixels and tiles are not independent campaign acquisitions.
 
-North/Center/South boundaries, temporal and QA policies, campaign KPI aggregation and positional tolerance remain unresolved. DIAGNOSTIC outcomes add **no accepted samples**. The plan proposes 15 valid acquisitions, five per sub-AOI; spatial distribution and snowy/snow-free seasonal representation must still be assessed.
+North/Center/South boundaries, QA policy details and positional tolerance remain documented method limitations. PROCESSED outcomes preserve the metrics and evidence, while accepted campaign-sample registration remains governed by the evidence-backed sample-unit rules. The plan proposes 15 valid acquisitions, five per sub-AOI; spatial distribution and snowy/snow-free seasonal representation must still be assessed.
 
 ## Corrected native-cell policy (v2)
 

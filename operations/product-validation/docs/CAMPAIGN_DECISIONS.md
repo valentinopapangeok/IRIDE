@@ -14,6 +14,8 @@ This is a project-defined geographic split, not the earlier provisional administ
 
 The approved positional distance tolerance is strictly less than the product's declared spatial resolution. The original per-product required percentage of samples within that tolerance is preserved. A declared resolution/tolerance is not a measured positional accuracy score. No arbitrary metre value is filled where product resolution is not yet read; angular resolution must be converted appropriately if a metre-based calculation is used.
 
+On 25 November 2026, the user updated the operational positional targets for S5-02-07 (CH4) and S5-02-08 (CO2) from >80% to >90%, aligned with the current product metadata and Marketplace. The validation has not yet been run; this is a target change, not a measured result. The original workbook extraction remains unchanged for provenance.
+
 ## Implementation status
 
 The approved 09 method is operative through the registered `aeronet_circular` adapter and runs automatically with `main.py`. The legacy containing-pixel adapter remains available for explicit comparisons. New results retain every eligible failure, a separate passing-only summary, daily sub-AOI counts and unique sampled-pixel coverage. Operational status is PROCESSED: the method is approved, and no unresolved NASA certification gate is applied. Formal positional measurements are not invented or inferred from declared resolution. Old evidence files remain available under their original method signatures.

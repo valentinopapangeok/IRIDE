@@ -128,7 +128,7 @@ def snow_plots(data,metrics,folder,day):
     fig,ax=plt.subplots(figsize=(5,4));matrix=np.array([[metrics['tn'],metrics['fp']],[metrics['fn'],metrics['tp']]])
     im=ax.imshow(matrix,cmap='Blues')
     for (r,c),value in np.ndenumerate(matrix):ax.text(c,r,str(value),ha='center',va='center')
-    ax.set(xticks=[0,1],yticks=[0,1],xticklabels=['No snow','Snow'],yticklabels=['No snow','Snow'],xlabel='Product',ylabel='Reference',title=f'Snow {day} · diagnostic')
+    ax.set(xticks=[0,1],yticks=[0,1],xticklabels=['No snow','Snow'],yticklabels=['No snow','Snow'],xlabel='Product',ylabel='Reference',title=f'Snow {day}')
     fig.colorbar(im,ax=ax);path=folder/'confusion_matrix.png';fig.tight_layout();fig.savefig(path,dpi=140);plt.close(fig);paths.append(str(path.resolve()))
     # TN=0, FP=1, FN=2, TP=3. Preserve all pairs in NPZ; thin only plot rendering.
     classification=data['reference'].astype(int)*2+data['predicted'].astype(int);step=max(1,len(classification)//150000)
@@ -190,7 +190,7 @@ class SnowAdapter:
             return persist_outcome(folder,Outcome('REJECTED_QA','SCL scenes exist but no sufficient clear native-cell matchups survive QA','AVAILABLE',provenance=provenance))
         pair_path=folder/'paired_data.npz';np.savez_compressed(pair_path,**pooled);provenance['artifacts'].append(str(pair_path.resolve()))
         metrics=binary(pooled['predicted'].tolist(),pooled['reference'].tolist())
-        metrics.update(unit='binary_snow',diagnostic_only=True,reference_scenes=len(parts),
+        metrics.update(unit='binary_snow',reference_scenes=len(parts),
             product_qa_verified=bool(support.get('quality_mask_raster')),
             temporal_matching_verified=bool(support.get('observation_time_utc') or support.get('observation_time_raster')),
             ambiguous_partial_cells_excluded=sum(d.get('ambiguous_partial_cells_excluded',0) for d in details),
@@ -198,4 +198,4 @@ class SnowAdapter:
             predicted_snow_cells=int(pooled['predicted'].sum()),reference_snow_cells=int(pooled['reference'].sum()))
         metric_path=folder/'metrics.json';save_json(metric_path,metrics);provenance['artifacts'].append(str(metric_path.resolve()))
         provenance['artifacts']+=snow_plots(pooled,metrics,folder,day)
-        return persist_outcome(folder,Outcome('DIAGNOSTIC','Preliminary Sentinel-2 SCL comparison; no accepted campaign acquisitions','AVAILABLE',metrics=metrics,provenance=provenance))
+        return persist_outcome(folder,Outcome('PROCESSED','Sentinel-2 SCL snow comparison completed under the adopted operational method','AVAILABLE',metrics=metrics,provenance=provenance))

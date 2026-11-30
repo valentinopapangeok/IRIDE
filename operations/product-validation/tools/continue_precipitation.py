@@ -51,13 +51,18 @@ def main(argv=None):
     parser.add_argument('--workdir',type=Path,default=ROOT/'validation')
     parser.add_argument('--inventory-file',type=Path)
     parser.add_argument('--registry-file',type=Path,help='Optional local SQLite path when the workdir is on an external/network volume')
+    parser.add_argument('--downloader-credentials-file',type=Path,help='External downloader/provider credentials file')
     parser.add_argument('--poll-seconds',type=int,default=60)
     parser.add_argument('--once',action='store_true')
+    parser.add_argument('--skip-report',action='store_true',help='Do not rebuild the full HTML/uncertainty report on each poll cycle')
+    parser.add_argument('--max-deliveries',type=int,help='Bound unresolved deliveries handled by this process')
     parser.add_argument('--retry-network-errors',action='store_true',help='Keep retrying connection/time-out errors; ambiguous submissions and scientific/provider errors still stop')
     args=parser.parse_args(argv)
     if not 15<=args.poll_seconds<=60:parser.error('poll-seconds must be 15–60')
     base=args.base_dir.expanduser().resolve();workdir=args.workdir.expanduser().resolve()
     config=json.loads(args.config.expanduser().read_text())
+    if args.downloader_credentials_file:
+        config.setdefault('references',{})['credentials_file']=str(args.downloader_credentials_file.expanduser())
     # Registry lives in the chosen workdir, never in a private hard-coded path.
     config['delivery']['manifest']=str(workdir/'deliveries.json');initialize(config,base,workdir)
     inventory=args.inventory_file or workdir/'inventory/campaign_products.json'
@@ -65,7 +70,20 @@ def main(argv=None):
     if source.get('errors'):raise ValueError('Resolve inventory errors before continuing the campaign')
     items=[i for i in source['items'] if i['product']=='S5-02-04' and parse_time(config['campaign']['start'])<=parse_time(i['acquired_at'])<parse_time(config['campaign']['end'])]
     if not items:raise ValueError('No product 04 deliveries in inventory')
-    queue=[Delivery(i['product'],i['delivery_id'],i['revision'],'unused',i['acquired_at']) for i in items]
+    # Do not rescan completed deliveries on every recovery cycle. Apart from
+    # wasting work, reopening hundreds of large rasters can exhaust process
+    # memory before the unresolved tail is reached.
+    existing_registry=Registry(workdir/'precipitation_continuation.db') if (workdir/'precipitation_continuation.db').exists() else None
+    completed_keys=set()
+    if existing_registry is not None:
+        completed_keys={(r['delivery_id'],r['revision']) for r in existing_registry.rows('S5-02-04')
+                        if r['status'] in ('PROCESSED','REJECTED_QA','NOT_SELECTED')}
+        existing_registry.close()
+    queue=[Delivery(i['product'],i['delivery_id'],i['revision'],'unused',i['acquired_at']) for i in items
+           if (i['delivery_id'],i['revision']) not in completed_keys]
+    if args.max_deliveries is not None:
+        if args.max_deliveries<1:parser.error('--max-deliveries must be positive')
+        queue=queue[:args.max_deliveries]
     with exclusive_lock(workdir/'inventory/precipitation_continuation.lock'):
         registry_path=(args.registry_file or workdir/'precipitation_continuation.db').expanduser();registry_path.parent.mkdir(parents=True,exist_ok=True)
         registry=Registry(registry_path);adapter=PrecipitationAdapter(config,base)
@@ -113,7 +131,9 @@ def main(argv=None):
                     with registry.db:registry.db.execute('UPDATE deliveries SET uri=? WHERE product=? AND delivery_id=? AND revision=?',(delivery.uri,delivery.product,delivery.delivery_id,delivery.revision))
                     outcome=adapter.validate(delivery,config['products']['S5-02-04'],workdir);registry.record(delivery,outcome)
                     if outcome.status in ('DIAGNOSTIC','PROCESSED','COMPLETE','REJECTED_QA'):completed[identity]=signature
-                generate(registry,config,workdir,'S5-02-04');snapshot(registry,workdir)
+                if not args.skip_report:
+                    generate(registry,config,workdir,'S5-02-04')
+                snapshot(registry,workdir)
                 progress.update(completed_deliveries=len(completed),reference_refresh=refresh,
                     evaluated_dates=sorted({r['acquired_at'][:10] for r in registry.rows('S5-02-04') if r['status']=='DIAGNOSTIC'}))
                 if len(completed)==len(items):progress['state']='COMPLETE'

@@ -1,5 +1,7 @@
 # Changelog
 
+- Recognize VIIRS source ID 5 in product 09 validation diagnostics so VIIRS station matches are not reported as unverified.
+
 - Add product 04 same-pixel gauge-support diagnostics: retain every rainy point comparison, identify pixels with at least three independent gauge locations, and report a separate area-reference comparison without changing the operative accuracy decision.
 
 - Add product-first precipitation screening, a persistent categorized gauge-location catalogue, targeted regional/time extracts and deterministic product-dry controls. Preserve the original pixel comparison, all cached observations and explicit partial-reference scope.

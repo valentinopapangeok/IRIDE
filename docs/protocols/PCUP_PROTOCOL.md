@@ -64,7 +64,7 @@ Poetry can resolve the private Git dependency:
 
 ```toml
 dependencies = [
-    "prefect-common @ git+https://gitlab+deploy-token-7:glpat-SV3BUnwxTcucB23SKMzqzG86MQp1OjFibwk.01.0z0aahdq6@gitlab.iride.earth/iride-marketplace/service-segment-ptk/devops_templates/svc-prefect-template/containers/prefect-common.git@2.3.0"
+    "prefect-common @ git+https://gitlab+deploy-token-7:${PREFECT_COMMON_TOKEN}@gitlab.iride.earth/iride-marketplace/service-segment-ptk/devops_templates/svc-prefect-template/containers/prefect-common.git@2.3.0"
 ]
 ```
 
@@ -74,12 +74,19 @@ Example update from `2.3.0` to `2.5.0`:
 
 ```toml
 dependencies = [
-    "prefect-common @ git+https://gitlab+deploy-token-7:glpat-SV3BUnwxTcucB23SKMzqzG86MQp1OjFibwk.01.0z0aahdq6@gitlab.iride.earth/iride-marketplace/service-segment-ptk/devops_templates/svc-prefect-template/containers/prefect-common.git@2.5.0"
+    "prefect-common @ git+https://gitlab+deploy-token-7:${PREFECT_COMMON_TOKEN}@gitlab.iride.earth/iride-marketplace/service-segment-ptk/devops_templates/svc-prefect-template/containers/prefect-common.git@2.5.0"
 ]
 ```
 
 The real token is allowed only as a temporary local edit. It must be removed
 before committing.
+
+The placeholder is intentional in the committed files. Before running Poetry,
+obtain the current deploy token from the approved private credential store and
+replace `${PREFECT_COMMON_TOKEN}` only in the local working copy. Keep the
+token out of this protocol, shell history, chat, logs, pull requests and Git
+remotes. After `poetry lock` and `poetry install`, restore the placeholder and
+scan both `pyproject.toml` and `poetry.lock` before staging anything.
 
 ## 3. Regenerate And Install With Poetry
 

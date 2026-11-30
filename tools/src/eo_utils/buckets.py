@@ -35,7 +35,7 @@ def run(args: list[str]) -> None:
     try:
         subprocess.run(args, check=True)
     except FileNotFoundError:
-        raise SystemExit("Missing `mc`. Install it with: brew install minio/stable/mc")
+        raise SystemExit("Missing `mc`. Install the MinIO Client for your operating system and add it to PATH.")
     except subprocess.CalledProcessError as exc:
         raise SystemExit(exc.returncode)
 

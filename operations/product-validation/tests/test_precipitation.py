@@ -76,7 +76,7 @@ class PrecipitationTests(unittest.TestCase):
         self.assertEqual(len(rainy),4)  # Point comparison still retains every rainy gauge.
     def test_adapter_lifecycle_cache_subareas_nodata_and_units(self):
         self.assertEqual(self.validate().status,'PENDING_REFERENCE');self.fixture();out=self.validate()
-        self.assertEqual(out.status,'DIAGNOSTIC');self.assertEqual(out.samples,[]);self.assertEqual(out.metrics['relative_rmse_pct'],0)
+        self.assertEqual(out.status,'PROCESSED');self.assertEqual(out.samples,[]);self.assertEqual(out.metrics['relative_rmse_pct'],0)
         self.assertEqual(out.metrics['pixel_area_support']['area_supported_pixels'],0)
         self.assertTrue(any(p.endswith('pixel_area_support.json') for p in out.provenance['artifacts']))
         self.assertIsNone(out.metrics['subareas']['Center']['relative_rmse_pct'])

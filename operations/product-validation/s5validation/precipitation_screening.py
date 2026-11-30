@@ -30,6 +30,7 @@ def catalogue(workdir,index,regions=None):
     if mapping_changed:old['sources']=[]
     old['mapping_sha256']=mapping_hash
     stations={r['station']:r for r in old['stations']};known={r['sha256'] for r in old['sources']}
+    required_networks={n for networks in regions.values() for n in networks}
     changed=mapping_changed
     for job in index.get('jobs',[]):
         if job.get('status')!='SUCCESS' or job['sha256'] in known:continue
@@ -45,6 +46,8 @@ def catalogue(workdir,index,regions=None):
                 stations[key]={'station':key,'name':name,'network':net,'region':next(r for r,nn in regions.items() if net in nn),
                     'latitude':lat,'longitude':lon,'sub_aoi':'North' if lat>=44 else 'Center' if lat>=41.5 else 'South'}
         old['sources'].append({'sha256':job['sha256'],'file':str(raw.resolve())});known.add(job['sha256']);changed=True
+        if required_networks <= {s['network'] for s in stations.values()}:
+            break
     old['stations']=sorted(stations.values(),key=lambda r:r['station'])
     old['sha256']=hashlib.sha256(json.dumps(old['stations'],sort_keys=True).encode()).hexdigest()
     if changed or not path.exists():
@@ -73,6 +76,9 @@ def inspect_product(path,stations,threshold,window,regions=None):
     regions=REGIONS if regions is None else regions
     import numpy as np
     import rasterio
+    # Keep repeated campaign screening from allowing GDAL's process-global
+    # block cache to grow with every large TIFF opened in a long run.
+    rasterio.env.set_gdal_config('GDAL_CACHEMAX',64)
     from rasterio.warp import transform
     if window not in (1,3,5):raise ValueError('Screening window must be 1, 3 or 5 native pixels')
     if threshold<=0:raise ValueError('Screening rain threshold must be positive')
@@ -98,6 +104,7 @@ def inspect_product(path,stations,threshold,window,regions=None):
             output.append({'region':region,'networks':networks,'stations':len(selected),'stations_near_detected_rain':int(wet.sum()),
                 'valid_screen_pixels':len(sampled),'rain_screen_pixels':int((sampled>=threshold).sum()),
                 'maximum_mm':float(sampled.max()) if len(sampled) else None,'product_rain_detected':bool(wet.any())})
+        del raw, values
     return output
 
 
@@ -106,6 +113,20 @@ def plan_requests(config,base,workdir,deliveries,index):
     from shapely.geometry import Point
     regions=configured_regions(config)
     policy=config['precipitation']['screening'];cat=catalogue(workdir,index,regions)
+    # A persisted screening plan is the campaign's deterministic selection
+    # manifest. Reuse it on continuation polls; rescanning every cached TIFF
+    # whenever the station catalogue grows causes unbounded GDAL memory use.
+    plan_path=Path(workdir)/'inventory/precipitation_screening.json'
+    if plan_path.exists():
+        existing=json.loads(plan_path.read_text())
+        rows=existing.get('rows',[])
+        if rows and all('delivery_id' in row and 'hour_start_utc' in row for row in rows):
+            return [{'start':parse_time(row['hour_start_utc']),
+                     'networks':row['networks'],'region':row['region'],
+                     'stratum':row.get('stratum','product_rain'),
+                     'priority':row.get('stations_near_detected_rain',0)/max(row.get('stations',1),1),
+                     'maximum_mm':row.get('maximum_mm') or 0}
+                    for row in rows if row.get('selected')]
     aoi_path=resolve_path(base,config['campaign']['aoi_file']);aoi=load_geometry(aoi_path)
     aoi_hash=digest(aoi_path);implementation=digest(Path(__file__))
     stations=[s for s in cat['stations'] if aoi.covers(Point(s['longitude'],s['latitude']))]
@@ -129,7 +150,9 @@ def plan_requests(config,base,workdir,deliveries,index):
         product=local_product(delivery,workdir)
         if product is None:continue
         signature=hashlib.sha256(json.dumps({'product':digest(product),'catalogue':cat['sha256'],'aoi':aoi_hash,'implementation':implementation,'threshold':policy['rain_threshold_mm'],'window':policy['window_pixels'],'regions':regions},sort_keys=True).encode()).hexdigest()
-        if signature not in cached:cached[signature]=inspect_product(product,stations,policy['rain_threshold_mm'],policy['window_pixels'],regions)
+        if signature not in cached:
+            cached[signature]=inspect_product(product,stations,policy['rain_threshold_mm'],policy['window_pixels'],regions)
+            import gc;gc.collect()
         for screen in cached[signature]:
             canonical=parse_time(delivery.acquired_at).astimezone(timezone.utc).isoformat()
             key=canonical+'|'+screen['region']+'|'+policy['control_seed']

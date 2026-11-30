@@ -759,7 +759,7 @@
       },
       "positional_target": {
         "operator": ">",
-        "percent": 80,
+        "percent": 90,
         "tolerance_m": null,
         "tolerance_basis": "declared_product_spatial_resolution",
         "distance_operator": "<"
@@ -809,7 +809,7 @@
             "sheet": "Batch1"
           },
           "positional_target": {
-            "value": ">80%",
+          "value": ">90%",
             "cell": "M19",
             "requested_cell": "M19",
             "sheet": "Batch1"
@@ -851,7 +851,7 @@
       },
       "positional_target": {
         "operator": ">",
-        "percent": 80,
+        "percent": 90,
         "tolerance_m": null,
         "tolerance_basis": "declared_product_spatial_resolution",
         "distance_operator": "<"
@@ -901,7 +901,7 @@
             "sheet": "Batch1"
           },
           "positional_target": {
-            "value": ">80%",
+          "value": ">90%",
             "cell": "M20",
             "requested_cell": "M20",
             "sheet": "Batch1"
@@ -1442,7 +1442,8 @@
     "maximum_extract_mb": 128,
     "status": "operative_uncertainty_lower_bound",
     "unit_authority": "Processing code converts input rain rates to mm/hour and accumulates the nominal hour; generic delivery XML is not a unit confirmation.",
-    "archive_verified_remote_extracts": false,
+    "archive_verified_remote_extracts": true,
+    "delete_verified_remote_extracts": true,
     "screening": {
       "enabled": true,
       "rain_threshold_mm": 0.2,
@@ -1533,6 +1534,7 @@
     "daily_monthly_target": 5,
     "monthly_product_monthly_target": 1,
     "minimum_dates_per_sub_aoi_per_month": 1,
+    "minimum_subarea_date_fraction": 0.1,
     "hourly_minimum_passing_hours_per_date": 1,
     "date_counting": "one distinct UTC date across all sub-AOIs; thematic pass in at least one sub-AOI",
     "monthly_product_geography": "available reference-supported AOI; no full-distribution guarantee",

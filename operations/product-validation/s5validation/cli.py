@@ -11,6 +11,17 @@ from s5validation.registry import Registry
 from s5validation.report import generate, status
 
 
+def _configure_console_encoding():
+    """Keep status and error output Unicode-safe on Windows consoles."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, 'reconfigure', None)
+        if reconfigure is not None:
+            reconfigure(encoding='utf-8', errors='replace')
+
+
+_configure_console_encoding()
+
+
 def main(argv=None,default_base=None):
     base = Path(default_base or Path.cwd()).resolve()
     parser = argparse.ArgumentParser(description=__doc__)

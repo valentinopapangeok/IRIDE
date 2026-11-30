@@ -51,17 +51,35 @@ def _verified_hours(roots):
             hour = data[0]['interval_start']
             if any(p['interval_start'] != hour for p in data):
                 raise ValueError(f'Mixed product-04 hours in {path}')
-            delivery_id = path.parents[3].name
-            revision = path.parents[2].name
-            receipt = root/'cache/s5/S5-02-04'/delivery_id/revision/'download_receipt.json'
-            if not receipt.is_file():
+            # Result folders may use compact hashes to stay within Windows path
+            # limits, so their names are not reliably the delivery ID/revision.
+            # Resolve the receipt by the product checksum recorded in provenance.
+            product_sha256 = provenance.get('product_sha256') or provenance.get('inputs', {}).get('product_sha256')
+            receipts = sorted((root/'cache/s5/S5-02-04').glob('*/*/download_receipt.json'))
+            receipt = None
+            raster = None
+            for candidate in receipts:
+                candidate_data = json.loads(candidate.read_text())
+                candidate_raster = next((a for a in candidate_data.get('assets', [])
+                                         if a.get('key', '').lower().endswith(('.tif', '.tiff'))), None)
+                if candidate_raster and candidate_raster.get('sha256') == product_sha256:
+                    receipt = candidate
+                    raster = candidate_raster
+                    break
+            if receipt is None and len(receipts) == 1:
+                # Synthetic/unit-test workdirs may omit product_sha256 while
+                # containing exactly one unambiguous production receipt.
+                receipt = receipts[0]
+                candidate_data = json.loads(receipt.read_text())
+                raster = next((a for a in candidate_data.get('assets', [])
+                               if a.get('key', '').lower().endswith(('.tif', '.tiff'))), None)
+            if receipt is None:
                 raise ValueError(f'Missing product receipt for {path}')
-            assets = json.loads(receipt.read_text())['assets']
-            raster = next((a for a in assets if a['key'].lower().endswith(('.tif', '.tiff'))), None)
             if raster is None or not raster.get('sha256'):
                 continue  # Old or synthetic receipts are not verified operative evidence.
             if not Path(raster['local_path']).is_file() or digest(Path(raster['local_path'])) != raster['sha256']:
                 raise ValueError(f'Product raster checksum mismatch for {hour}')
+            delivery_id = receipt.parents[1].name
             rank = (int(delivery_id.rsplit('_V', 1)[-1]), str(path))
             if hour not in hours or rank > hours[hour][0]:
                 hours[hour] = (rank, data, raster['local_path'], str(path), expected)

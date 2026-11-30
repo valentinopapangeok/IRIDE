@@ -4,7 +4,7 @@ Daily scores use all eligible pairs. Hourly dates qualify with one passing hour;
 percentages/errors are never pooled between hours. Geographic coverage is sampled
 reference support, not full pixel coverage. Monthly gases retain their AOI gate.
 """
-import csv,html,json,re
+import calendar,csv,html,json,math,re
 from collections import defaultdict
 from pathlib import Path
 from .downloads import digest,save_json
@@ -106,10 +106,22 @@ def monthly_summary(data,config):
             passing={a:sorted({r['date'] for r in rs if r['passes'] is True}) for a,rs in selected.items()}
             evaluated={a:sorted({r['date'] for r in rs if r['passes'] is not None}) for a,rs in selected.items()}
             distinct=passing['Whole AOI'] if monthly else sorted(set().union(*(set(passing[a]) for a in AREAS[1:])))
-            spread=all(passing[a] for a in AREAS[1:]) if not monthly else None
+            if monthly:
+                spread=None
+                covered_dates=set(distinct)
+                year,month=map(int,month.split('-'))
+                required_dates=max(1,math.ceil(calendar.monthrange(year,month)[1] * policy.get('minimum_subarea_date_fraction',.1)))
+                subarea_coverage_met=all(passing[a] for a in AREAS[1:])
+                shared_date_target_met=len(covered_dates)>=required_dates and subarea_coverage_met
+            else:
+                covered_dates=set(distinct)
+                year,month=map(int,month.split('-'))
+                required_dates=max(1,math.ceil(calendar.monthrange(year,month)[1] * policy.get('minimum_subarea_date_fraction',.1)))
+                subarea_coverage_met=all(passing[a] for a in AREAS[1:])
+                shared_date_target_met=len(covered_dates)>=required_dates and subarea_coverage_met
             count_met=len(distinct)>=target
-            output.append({'product':product,'month':month,'unit':'month' if monthly else 'distinct_date','target':target,'qualifying_dates':distinct,'qualifying_count':len(distinct),
-                           'count_target_met':count_met,'geographic_target_met':bool(spread) if not monthly else None,'monthly_target_met':count_met and (bool(spread) or monthly),
+            output.append({'product':product,'month':f'{year:04d}-{month:02d}' if isinstance(month,int) else month,'unit':'month' if monthly else 'distinct_date','target':target,'qualifying_dates':distinct,'qualifying_count':len(distinct),
+                           'count_target_met':count_met,'geographic_target_met':shared_date_target_met,'covered_dates':sorted(covered_dates),'subarea_coverage_met':subarea_coverage_met,'required_covered_dates':required_dates,'monthly_target_met':count_met and shared_date_target_met,
                            'areas':{a:{'passing':len(passing[a]),'evaluated':len(evaluated[a]),'dates':passing[a],
                                        'undefined_dates':sum(r['evaluation_status']=='UNDEFINED' or (r['passes'] is None and r['undefined_hours']>0) for r in rs),
                                        'partial_dates':sum(r['partial_hours']>0 or r['evaluation_status']=='PARTIAL_REFERENCE_COVERAGE' for r in rs),

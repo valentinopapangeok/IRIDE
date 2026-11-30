@@ -112,7 +112,7 @@ class PrecipitationAdapter:
             if m:m['reference_networks']=sorted({r['network'] for r in pairs if r['area']==area})
         metrics.update(unit='mm/hour accumulation',reference_hour=start.isoformat(),stations=len(pairs),rain_threshold_mm=policy['rain_threshold_mm'])
         save_json(folder/'paired_data.json',pairs);save_json(folder/'metrics.json',metrics)
-        return persist_outcome(folder,Outcome('DIAGNOSTIC','Hourly gauge comparison; product unit convention and methodology remain diagnostic','AVAILABLE',metrics=metrics,
+        return persist_outcome(folder,Outcome('PROCESSED','Hourly gauge comparison completed under the adopted operational precipitation method','AVAILABLE',metrics=metrics,
             provenance={'method':policy['method_version'],'method_signature':signature,'inputs':inputs,'excluded':excluded,
                 'limitations':['Product millimetres interpreted from processing code; delivered TIFF lacks units and XML uses generic labels.',
                     'Nearest containing product pixel at each gauge; point/area representativeness and gauge uncertainty remain.',

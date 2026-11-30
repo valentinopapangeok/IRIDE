@@ -12,6 +12,14 @@ def result_folder(delivery,workdir,method,inputs):
             raise ValueError('Unsafe evidence identifier')
     signature=hashlib.sha256(json.dumps(inputs,sort_keys=True).encode()).hexdigest()
     folder=workdir/'results'/delivery.product/delivery.delivery_id/delivery.revision/method/signature
+    # Windows cannot reliably create the deeply nested evidence paths above
+    # once artifact filenames are appended. Keep the normal layout when it
+    # fits, and use deterministic compact identifiers when it does not.
+    # Leave room for adapter-specific artifact names, which can add 100+
+    # characters (for example Sentinel-2 scene IDs and ``_pairs.npz``).
+    if len(str(folder)) > 140:
+        delivery_key=hashlib.sha256(delivery.delivery_id.encode()).hexdigest()[:16]
+        folder=workdir/'results'/delivery.product/delivery_key/signature[:16]/method
     folder.mkdir(parents=True,exist_ok=True)
     return folder,signature
 

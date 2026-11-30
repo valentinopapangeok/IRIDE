@@ -79,8 +79,8 @@ class AODAdapter:
         with rasterio.open(delivery.uri) as ds:
             if support.get('source_id_raster'):
                 source_grid,source_scale,source_offset=read_aligned(ds,Path(delivery.uri).parent/support['source_id_raster'])
-                if source_scale!=1 or source_offset!=0 or np.any(~np.isin(source_grid.compressed(),[1,2,3,4])):
-                    raise ValueError('AOD source IDs must be unscaled MODIS=1, GCOM-C=2, Sentinel-3=3, CAMS model=4')
+                if source_scale!=1 or source_offset!=0 or np.any(~np.isin(source_grid.compressed(),[2,3,4,5])):
+                    raise ValueError('AOD source IDs must be unscaled GCOM-C=2, Sentinel-3=3, CAMS model=4, VIIRS=5')
             if support.get('quality_mask_raster'):
                 qa,scale,offset=read_aligned(ds,Path(delivery.uri).parent/support['quality_mask_raster'])
                 if scale!=1 or offset!=0 or np.any(~np.isin(qa.compressed(),[0,1])):raise ValueError('Product QA must be an unscaled 0/1 valid-observation mask')
@@ -137,7 +137,7 @@ class AODAdapter:
                     if np.ma.getmaskarray(source_grid)[row,column]:
                         rejections.append({'station':reference['station'],'reason':'unknown product source'});continue
                     source_id=int(source_grid[row,column])
-                source_names={1:'MODIS',2:'GCOM-C',3:'Sentinel-3',4:'CAMS model'}
+                source_names={2:'GCOM-C',3:'Sentinel-3',4:'CAMS model',5:'VIIRS'}
                 radius=policy.get('neighborhood_radius_pixels',1)
                 if not isinstance(radius,int) or not 0<=radius<=5:raise ValueError('AOD neighborhood radius must be 0–5 native pixels')
                 left=max(0,column-radius);top=max(0,row-radius);right=min(ds.width,column+radius+1);bottom=min(ds.height,row+radius+1)
