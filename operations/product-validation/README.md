@@ -129,6 +129,8 @@ Downloaded scientific reference snapshots, checksum receipts and comparison evid
 
 For long asynchronous product 04 campaigns, [continue the cached campaign](docs/PRECIPITATION.md#continue-a-multi-date-campaign) with `python tools/continue_precipitation.py`. Explicitly authorized MeteoHub server-file archiving can recycle provider quota after successful local verification; this never deletes local reference data.
 
+Products 03, 04 and 06 also share a [bounded November hourly continuation](docs/HOURLY_CAMPAIGN.md) that awaits CDS requests, resumes precipitation jobs, and paces cloud scans under provider and local budgets.
+
 Hourly products **03/04/06** report **passing hours / evaluated hours**, with individual UTC-hour scores in `report/hourly_scores.csv` and campaign/monthly counts in `hourly_summary.csv`. Earlier daily aggregations for those hourly products are superseded. Each hour remains independent; AOD retains its approved daily method.
 
 Product 04 now screens cached products for rain near its automatically catalogued gauge locations before requesting references. Downloads are scoped by regional network/hour, retain deterministic product-dry controls and reuse all existing data. The comparison remains per-hour and at the containing product pixel; see [product-first requests](docs/PRECIPITATION.md#product-first-regional-requests--operative-default).

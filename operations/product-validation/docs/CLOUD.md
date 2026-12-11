@@ -49,6 +49,13 @@ fingerprints depend on decoding code, so transport-only changes retain verified
 scientifically identical cached data. Provider errors are distinguished from a
 successful catalogue query with no observations.
 
+The reference refresher now has a local ceiling of 96 scans and 2 GiB per UTC
+day, with one active download connection. It checkpoints verified scan bytes,
+honors `Retry-After` on HTTP 429, and leaves deferred scans for a later
+continuation cycle. These per-worker budgets stay below EUMETSAT's published Data
+Store service ceilings; they do not include downloads made by other applications.
+See [hourly campaign continuation](HOURLY_CAMPAIGN.md).
+
 ## Explicit first-version method
 
 The production source creates an hourly binary 0/1 fusion from MTG masks acquired

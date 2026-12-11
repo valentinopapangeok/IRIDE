@@ -115,22 +115,35 @@ def store_scan(raw,stamp,workdir,bounds,aoi_hash,identifier):
     return record
 
 
-def download_product(product,auth,path):
+def download_product(product,auth,path,max_bytes=None):
     """Finite connect/read waits; retry transient failures without exposing auth."""
     import requests
+    import time
     url=product.datastore.urls.get('datastore','download product',
         vars={'collection_id':COLLECTION,'product_id':str(product)})
     for attempt in range(3):
         try:
             with requests.get(url,auth=auth,stream=True,timeout=(15,90)) as response:
                 response.raise_for_status()
+                declared=response.headers.get('Content-Length')
+                if max_bytes is not None and declared and int(declared)>max_bytes:
+                    raise OSError('MSG asset exceeds the remaining daily reference-download budget')
+                size=0
                 with Path(path).open('wb') as sink:
-                    for chunk in response.iter_content(1024*1024):sink.write(chunk)
-            return
+                    for chunk in response.iter_content(1024*1024):
+                        size+=len(chunk)
+                        if max_bytes is not None and size>max_bytes:
+                            raise OSError('MSG asset exceeds the remaining daily reference-download budget')
+                        sink.write(chunk)
+            return size
         except (requests.Timeout,requests.ConnectionError,requests.HTTPError) as exc:
             status=exc.response.status_code if getattr(exc,'response',None) is not None else None
             if attempt==2 or (status is not None and status not in (429,500,502,503,504)):
                 raise OSError('MSG asset download failed after bounded retries') from None
+            retry_after=getattr(exc.response,'headers',{}).get('Retry-After') if getattr(exc,'response',None) is not None else None
+            try:delay=max(1,min(300,int(retry_after))) if retry_after else 2**(attempt+1)
+            except (TypeError,ValueError):delay=2**(attempt+1)
+            time.sleep(delay)
 
 
 def refresh_msg_cloud(config,base,workdir,deliveries):
@@ -150,7 +163,17 @@ def refresh_msg_cloud(config,base,workdir,deliveries):
                 record['scans']=[r for r in record['scans'] if r['nominal_time']!=stamp.isoformat()]+[scan]
                 save_json(index_path,index);reused+=1
             else:needed[stamp]=hour
-    if needed:
+    max_scans=int(policy.get('max_scans_per_run',96))
+    max_bytes=int(policy.get('max_bytes_per_utc_day',2*1024*1024*1024))
+    if max_scans<1 or max_bytes<1:raise ValueError('Cloud download budgets must be positive')
+    quota_path=Path(workdir)/'inventory/msg_cloud_quota.json'
+    today=datetime.now(timezone.utc).date().isoformat()
+    quota=json.loads(quota_path.read_text()) if quota_path.exists() else {}
+    used=int(quota.get('downloaded_bytes',0)) if quota.get('utc_date')==today else 0
+    selected_needed=dict(sorted(needed.items())[:max_scans])
+    if used>=max_bytes:selected_needed={}
+    deferred=[stamp.isoformat() for stamp in sorted(needed) if stamp not in selected_needed]
+    if selected_needed:
         import eumdac
         secrets=downloader_credentials(config,base)
         key=os.environ.get('EUMETSAT_CONSUMER_KEY') or secrets.get('EUMETSAT_CONSUMER_KEY')
@@ -159,41 +182,51 @@ def refresh_msg_cloud(config,base,workdir,deliveries):
         token=eumdac.AccessToken((key,secret))
         collection=eumdac.DataStore(token).get_collection(COLLECTION)
         auth=token.auth
-        for day in sorted({stamp.date() for stamp in needed}):
+        for day in sorted({stamp.date() for stamp in selected_needed}):
             start=datetime.combine(day,datetime.min.time(),timezone.utc)
             products=list(collection.search(dtstart=start,dtend=start+timedelta(days=1)))
             candidates={}
             for product in products:
                 stamp=nominal_time(product)
-                if stamp in needed:candidates.setdefault(stamp,[]).append(product)
+                if stamp in selected_needed:candidates.setdefault(stamp,[]).append(product)
             def fetch(stamp):
                 choices=candidates.get(stamp,[])
-                if not choices:return stamp,None
+                if not choices:return stamp,None,0
                 product=sorted(choices,key=str)[-1]
                 folder=Path(workdir)/'cache/reference/msg_cloud'/stamp.strftime('%Y-%m-%d/%H%M');folder.mkdir(parents=True,exist_ok=True)
                 raw=folder/'download.part'
                 try:
-                    download_product(product,auth,raw)
-                    return stamp,store_scan(raw,stamp,workdir,aoi.bounds,aoi_hash,str(product))
+                    remaining=max_bytes-used
+                    size=download_product(product,auth,raw,max_bytes=remaining)
+                    return stamp,store_scan(raw,stamp,workdir,aoi.bounds,aoi_hash,str(product)),size
                 finally:raw.unlink(missing_ok=True)
-            from concurrent.futures import ThreadPoolExecutor,as_completed
-            errors=[]
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                futures=[pool.submit(fetch,t) for t in sorted(t for t in needed if t.date()==day)]
-                for future in as_completed(futures):
-                    try:stamp,scan=future.result()
-                    except Exception as exc:
-                        errors.append(type(exc).__name__);continue
-                    record=index['hours'].setdefault(needed[stamp],{'scans':[]})
-                    if scan is None:missing.append(stamp.isoformat());continue
-                    record['scans']=[r for r in record['scans'] if r['nominal_time']!=stamp.isoformat()]+[scan]
-                    save_json(index_path,index);downloaded+=1
-            print(f'MSG cloud {day}: {len(futures)-len(errors)} scans checked, {len(errors)} errors',flush=True)
+            errors=[];completed=0
+            for stamp in sorted(t for t in selected_needed if t.date()==day):
+                try:stamp,scan,size=fetch(stamp)
+                except Exception as exc:
+                    errors.append(type(exc).__name__);continue
+                completed+=1
+                if scan is None:missing.append(stamp.isoformat());continue
+                record=index['hours'].setdefault(selected_needed[stamp],{'scans':[]})
+                record['scans']=[r for r in record['scans'] if r['nominal_time']!=stamp.isoformat()]+[scan]
+                save_json(index_path,index);downloaded+=1;used+=size
+                save_json(quota_path,{'utc_date':today,'downloaded_bytes':used,'max_bytes':max_bytes})
+                if used>=max_bytes:
+                    deferred.extend(t.isoformat() for t in sorted(needed) if t not in selected_needed and t.isoformat() not in deferred)
+                    break
+            print(f'MSG cloud {day}: {completed-len(errors)} scans checked, {len(errors)} errors',flush=True)
             all_errors.extend({'day':day.isoformat(),'reason':reason} for reason in errors)
     for hour in hours:
         record=index['hours'].setdefault(hour,{'scans':[]})
         record['missing_scan_times']=[s for s in missing if s[:13]==hour[:13]]
     if hours:save_json(index_path,index)
-    save_json(Path(workdir)/'inventory/msg_cloud_refresh.json',{'hours':hours,'missing_scan_times':missing,'errors':all_errors})
+    pending=[stamp.isoformat() for stamp in sorted(needed)
+             if not (index['hours'].get(needed[stamp],{}).get('scans') and
+                     any(r.get('nominal_time')==stamp.isoformat() and verified(r)
+                         for r in index['hours'][needed[stamp]]['scans']))]
+    save_json(Path(workdir)/'inventory/msg_cloud_refresh.json',{'hours':hours,'missing_scan_times':missing,
+              'deferred_scan_times':deferred,'pending_scan_times':pending,'errors':all_errors,
+              'daily_quota':{'utc_date':today,'downloaded_bytes':used,'max_bytes':max_bytes}})
     if all_errors:raise OSError(f'{len(all_errors)} MSG downloads failed after bounded retries; see inventory/msg_cloud_refresh.json')
-    return {'new_downloaded_references':downloaded,'reused_references':reused,'missing_scans':missing}
+    return {'new_downloaded_references':downloaded,'reused_references':reused,'missing_scans':missing,
+            'pending_scans':pending,'deferred_scans':deferred,'daily_quota':{'used_bytes':used,'max_bytes':max_bytes}}

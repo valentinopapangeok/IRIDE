@@ -68,10 +68,17 @@ def refresh_era5_direct(config, base, workdir, deliveries):
     index_path = workdir/'cache/reference/era5_direct/index.json'
     index = json.loads(index_path.read_text(encoding='utf-8')) if index_path.exists() else {'days': {}}
     downloaded = reused = 0; errors = []; client = None
+    request_limit = int(policy.get('max_daily_requests_per_run', 2))
+    if request_limit < 1:
+        raise ValueError('solar.max_daily_requests_per_run must be positive')
+    requested = 0; deferred = []
     for day in days:
         request = request_for(day, policy['bounds'])
         if verified(index['days'].get(day), request):
             reused += 1; continue
+        if requested >= request_limit:
+            deferred.append(day); continue
+        requested += 1
         signature = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
         folder = index_path.parent/day/signature; folder.mkdir(parents=True, exist_ok=True)
         raw = folder/'response.part'; temporary = folder/'fdir.part.nc'
@@ -101,8 +108,11 @@ def refresh_era5_direct(config, base, workdir, deliveries):
                            'action': 'Check CDS access, dataset licence, publication latency and dependencies'})
         finally:
             raw.unlink(missing_ok=True); temporary.unlink(missing_ok=True)
+    pending = [day for day in days if not verified(index['days'].get(day), request_for(day, policy['bounds']))]
     save_json(workdir/'inventory/era5_direct_refresh.json', {'days': days, 'errors': errors,
-              'downloaded': downloaded, 'reused': reused})
+              'downloaded': downloaded, 'reused': reused, 'requested': requested,
+              'deferred_days': deferred, 'pending_days': pending})
     if errors:
         raise OSError(f'{len(errors)} ERA5 direct requests failed; see inventory/era5_direct_refresh.json')
-    return {'new_downloaded_references': downloaded, 'reused_references': reused}
+    return {'new_downloaded_references': downloaded, 'reused_references': reused,
+            'pending_days': pending, 'deferred_days': deferred}

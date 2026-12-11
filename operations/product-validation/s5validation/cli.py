@@ -49,6 +49,7 @@ def main(argv=None,default_base=None):
     parser.add_argument('--max-scenes',type=int,help='Optional maximum Landsat scenes to download during this launch')
     parser.add_argument('--skip-matching-deliveries',action='store_true',help='Skip downloading S5 products on available Landsat dates')
     parser.add_argument('--downloader-credentials-file',type=Path,help='External provider downloaders.env; optional for public Landsat')
+    parser.add_argument('--preserve-remote-extracts',action='store_true',help='Do not archive or delete MeteoHub server extracts during this run')
     args = parser.parse_args(argv)
     if args.product and args.products:
         parser.error('use --products or the legacy --product, not both')
@@ -93,6 +94,9 @@ def main(argv=None,default_base=None):
             config.setdefault('references',{})['credentials_file']=str(args.downloader_credentials_file.expanduser().resolve())
         if args.credentials_file:
             config['delivery']['credentials_file']=str(args.credentials_file.expanduser().resolve())
+        if args.preserve_remote_extracts:
+            config.setdefault('precipitation',{})['archive_verified_remote_extracts']=False
+            config['precipitation']['delete_verified_remote_extracts']=False
         if config.get('schema_version') != 1:
             raise ValueError('Unsupported config schema version')
         if selected_products and any(p not in config['products'] for p in selected_products):

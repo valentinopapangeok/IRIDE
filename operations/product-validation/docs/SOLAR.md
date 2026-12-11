@@ -36,6 +36,11 @@ CDS credentials are read through existing `credentials/downloaders.env` discover
 
 Requests are restricted to queued campaign delivery days and the configured rectangle. One daily file supplies 24 validity hours; adjacent hours reuse it. Verified unchanged files are reused; each request and response checksum is preserved, and incomplete files are not promoted. ZIP responses containing one NetCDF are supported without extracting untrusted paths. Only NetCDF4/HDF5 SSRD(time,latitude,longitude), descending latitude and ascending longitude are supported; unexpected formats fail explicitly. Secrets and signed response URLs are not written to evidence; request failures retain exception class plus a generic action hint.
 
+Operational launches issue at most two daily CDS requests per cycle by default,
+one at a time. `cdsapi.Client.retrieve` waits for the server-side request to
+complete and download; the resumable November worker records deferred dates and
+retries unresolved dates on later cycles. See [hourly campaign continuation](HOURLY_CAMPAIGN.md).
+
 `validation/cache/reference/era5_land/` stores daily references and receipts; `inventory/era5_land_refresh.json` summarizes downloads and failures. Revision/method-scoped `results/S5-02-03/` stores matched_cells.csv, metrics.json, comparison.json, plots and checksummed outcome.json. Report links and time trends use the existing shared evidence machinery. Use a fresh workdir for a different campaign/method and keep only one launcher per workdir.
 
 ## Verification

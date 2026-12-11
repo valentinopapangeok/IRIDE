@@ -1,5 +1,7 @@
 # Changelog
 
+- Add quota-bounded, resumable November acquisition for products 03/04/06 with provider pacing, local cache reuse and an explicit credential checkpoint.
+
 - Recognize VIIRS source ID 5 in product 09 validation diagnostics so VIIRS station matches are not reported as unverified.
 
 - Add product 04 same-pixel gauge-support diagnostics: retain every rainy point comparison, identify pixels with at least three independent gauge locations, and report a separate area-reference comparison without changing the operative accuracy decision.

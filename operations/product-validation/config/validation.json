@@ -1346,6 +1346,7 @@
     ],
     "minimum_coverage_fraction": 0.0,
     "minimum_pairs": 3,
+    "max_daily_requests_per_run": 2,
     "excluded_utc_hours": [
       23
     ],
@@ -1405,6 +1406,8 @@
       45
     ],
     "minimum_scans": 3,
+    "max_scans_per_run": 96,
+    "max_bytes_per_utc_day": 2147483648,
     "cloud_fraction_threshold": 0.5,
     "minimum_pairs": 30
   },
