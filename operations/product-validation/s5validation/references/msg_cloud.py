@@ -194,6 +194,14 @@ def refresh_msg_cloud(config,base,workdir,deliveries):
                 if not choices:return stamp,None,0
                 product=sorted(choices,key=str)[-1]
                 folder=Path(workdir)/'cache/reference/msg_cloud'/stamp.strftime('%Y-%m-%d/%H%M');folder.mkdir(parents=True,exist_ok=True)
+                # A raw scan can be safely retained even when decoding failed
+                # (for example, ecCodes was not installed). Rebuild its decoded
+                # cache and receipt from verified bytes before spending quota
+                # on another provider download.
+                cached=next((path for path in sorted(folder.glob('*.zip'))
+                             if path.stem==digest(path)),None)
+                if cached is not None:
+                    return stamp,store_scan(cached,stamp,workdir,aoi.bounds,aoi_hash,str(product)),0
                 raw=folder/'download.part'
                 try:
                     remaining=max_bytes-used

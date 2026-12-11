@@ -1,5 +1,7 @@
 # Changelog
 
+- Resolve nested provider credentials and reuse downloaded MSG scans after decode failures; compact continuation checkpoints.
+
 - Add quota-bounded, resumable November acquisition for products 03/04/06 with provider pacing, local cache reuse and an explicit credential checkpoint.
 
 - Recognize VIIRS source ID 5 in product 09 validation diagnostics so VIIRS station matches are not reported as unverified.

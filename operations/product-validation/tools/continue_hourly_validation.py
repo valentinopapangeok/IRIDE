@@ -158,9 +158,17 @@ def main(argv=None):
                 cloud_index_path = workdir / 'cache/reference/msg_cloud/index.json'
                 cloud_index = json.loads(cloud_index_path.read_text(encoding='utf-8')) if cloud_index_path.exists() else {'hours': {}}
                 cloud_done = cloud.get('status') == 'OK' and cloud_ready(hours, cloud_index, int(config['cloud']['minimum_scans']))
-                cycle['reference_refresh'] = refreshes
                 cycle['complete'] = {'S5-02-03': solar_done, 'S5-02-04': precipitation_done,
                                      'S5-02-06': cloud_done}
+                compact_refreshes = {}
+                for product, result in refreshes.items():
+                    result = dict(result)
+                    if product == 'S5-02-06':
+                        result['pending_scan_count'] = len(result.pop('pending_scans', []))
+                        result['deferred_scan_count'] = len(result.pop('deferred_scans', []))
+                        result['missing_scan_count'] = len(result.pop('missing_scans', []))
+                    compact_refreshes[product] = result
+                cycle['reference_refresh'] = compact_refreshes
                 cycle['report'] = str(report)
                 cycle['state'] = 'COMPLETE' if unavailable == 0 and all(cycle['complete'].values()) else 'WAITING'
                 rows = registry.rows()

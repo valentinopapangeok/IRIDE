@@ -115,8 +115,41 @@ def downloader_credentials(config,base):
         explicit=Path(explicit).expanduser()
         if not explicit.is_absolute():
             explicit=base/explicit
-    path=downloader_path(explicit,base)
-    values=read_env_file(path,DOWNLOADER_KEYS) if path else {}
+    # The repository-local downloader file can contain only some providers'
+    # keys (for example, NIES). Merge it with the user's private config and the
+    # explicit override instead of letting the first existing file mask the
+    # other credential sources. More specific sources take precedence.
+    sources=[]
+    default=Path.home()/'.config/iride-validation/downloaders.env'
+    # Product-validation is nested in the IRIDE repository. Also discover the
+    # repository-level private credentials file, while keeping a closer
+    # component-local file authoritative for keys it defines.
+    repository_files=[]
+    current=Path(base).resolve() if base else None
+    for _ in range(8):
+        if current is None:
+            break
+        candidate=current/'credentials/downloaders.env'
+        if candidate.is_file():
+            repository_files.append(candidate)
+        if (current/'.git').exists():
+            break
+        if current.parent==current:
+            break
+        current=current.parent
+    override=os.environ.get('S5_VALIDATION_DOWNLOADER_CREDENTIALS')
+    ordered=[default,*reversed(repository_files),Path(override).expanduser() if override else None,explicit]
+    for path in ordered:
+        if path is None or not path.is_file():
+            continue
+        resolved=path.resolve()
+        if resolved not in sources:
+            sources.append(resolved)
+    values={}
+    for path in sources:
+        values.update(read_env_file(path,DOWNLOADER_KEYS))
+    # Allow existing WSL/service environment configuration to override files.
+    values.update({key:os.environ[key] for key in DOWNLOADER_KEYS if os.environ.get(key)})
     values={key:value for key,value in values.items() if value and not value.startswith(('REPLACE_','YOUR_'))}
     if 'EARTHDATA_USER' in values:
         values.setdefault('EARTHDATA_USERNAME',values['EARTHDATA_USER'])
