@@ -1,8 +1,4 @@
-"""Evidence-backed Landsat/S5 thermal comparisons at the native S5 cell support.
-
-Current same-day results are DIAGNOSTIC: daily S5 acquisition timestamps, approved
-QA thresholds, sub-AOIs, and SST equivalence are not yet sufficient for acceptance.
-"""
+"""Evidence-backed Landsat/S5 thermal comparisons at the native S5 cell support."""
 import hashlib
 import json
 import math
@@ -11,6 +7,7 @@ from contextlib import ExitStack
 
 from .models import Outcome
 from .downloads import digest, save_json
+from .metrics import evaluate_target
 from .pipeline import parse_time
 from .references.landsat import load_geometry, resolve_path, THERMAL_PRODUCTS
 
@@ -247,7 +244,7 @@ class LandsatAdapter:
             pairfile=folder/(record['scene_id']+'_pairs.npz')
             np.savez_compressed(pairfile,**pairs)
             artifacts.append(str(pairfile.resolve()))
-            info.update(status='DIAGNOSTIC',acquisition_key=acquisition_key,metrics=array_metrics(pairs['predicted'],pairs['reference'],cfg['relative_rmse_denominator'],cfg.get('relative_rmse_normalization')))
+            info.update(status='PROCESSED',acquisition_key=acquisition_key,metrics=array_metrics(pairs['predicted'],pairs['reference'],cfg['relative_rmse_denominator'],cfg.get('relative_rmse_normalization')))
             parts.append(pairs);acquisitions.append(acquisition_key);details.append(info)
         save_json(folder/'scene_results.json',details);artifacts.append(str((folder/'scene_results.json').resolve()))
         pooled=deduplicate_pairs(parts,acquisitions)
@@ -255,20 +252,27 @@ class LandsatAdapter:
             'aoi_sha256':digest(aoi_path),'s5_uri':delivery.uri,'s5_revision':delivery.revision,
             'reference_scene_results':details,'artifacts':artifacts,'policy':policy,
             'temporal_matching':'same UTC day only; no measured per-pixel time difference available',
-            'acceptance_blockers':['approved reference QA/coverage policy','confirmed sub-AOI geometries',
-                'per-pixel S5 timing or justified temporal representativeness','positional tolerance'],
+            'method_notes':['Same UTC day is the configured matching unit; daily S5 metadata do not provide per-pixel acquisition times.',
+                'Reference-area coverage is estimated from delivered Landsat grid-pixel area and projected S5 cell area.',
+                'Positional accuracy is assessed separately by the post-thematic geometry KPI.'],
             'campaign_sample_counted':False}
-        if domain=='marine': provenance['acceptance_blockers'].append('Landsat coastal water temperature vs S5 SST equivalence')
+        if domain=='marine': provenance['method_notes'].append('The marine reference comparison uses QA-valid Landsat surface-temperature pixels over water.')
         if pooled is None:
             out=Outcome('REJECTED_QA','Same-day Landsat scenes found, but no scene meets the draft QA and spatial-support pair threshold','AVAILABLE',provenance=provenance)
         else:
             metrics=array_metrics(pooled['predicted'],pooled['reference'],cfg['relative_rmse_denominator'],cfg.get('relative_rmse_normalization'))
-            metrics['reference_acquisitions']=len(set(acquisitions));metrics['diagnostic_only']=True
+            metrics['reference_acquisitions']=len(set(acquisitions))
+            target=cfg.get('thematic_target')
+            if target:
+                value=metrics.get(target['metric'])
+                metrics['thematic_target_evaluation']={'metric':target['metric'],'operator':target['operator'],
+                    'target':target['value'],'value':value,
+                    'status':evaluate_target(value,target['operator'],target['value'])}
             path=folder/'pooled_pairs.npz';np.savez_compressed(path,**pooled);artifacts.append(str(path.resolve()))
             from .thermal_plots import make_plots
             plots=make_plots(pooled,metrics,folder,delivery.product,day)
             artifacts.extend(str(p.resolve()) for p in plots)
-            out=Outcome('DIAGNOSTIC','QA-filtered same-day comparison produced; scientific acceptance requirements remain unresolved','AVAILABLE',metrics=metrics,provenance=provenance)
+            out=Outcome('PROCESSED','Same-day thermal comparison processed; thematic KPI evaluation is recorded in metrics','AVAILABLE',metrics=metrics,provenance=provenance)
         save_json(cached,{'status':out.status,'reason':out.reason,'reference_status':out.reference_status,
                           'samples':out.samples,'metrics':out.metrics,'provenance':out.provenance})
         return out

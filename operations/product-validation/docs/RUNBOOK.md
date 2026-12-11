@@ -66,7 +66,7 @@ iride-validate --config config/validation.local.json --workdir validation-campai
 
 The default manifest is placed in the chosen workdir automatically. If you explicitly configure another manifest path, that path is honored. Configuration paths resolve against the repository root (`--base-dir` can override it); command-line paths resolve against the invoking working directory.
 
-Do not reuse a completed registry for changed scientific policy without an explicit revalidation decision. COMPLETE and OUTSIDE_CAMPAIGN entries are skipped; thermal DIAGNOSTIC entries are retryable and their method fingerprints change with relevant policy/code. A new workdir is the supported way to rerun a different campaign or method. Keep the configuration snapshot with your evidence.
+Do not reuse a completed registry for changed scientific policy without an explicit revalidation decision. COMPLETE and OUTSIDE_CAMPAIGN entries are skipped; thermal comparison outcomes and QA rejections are retryable, and method fingerprints change with relevant policy/code. A new workdir is the supported way to rerun a different campaign or method. Keep the configuration snapshot with your evidence.
 
 ## Retry and failures
 

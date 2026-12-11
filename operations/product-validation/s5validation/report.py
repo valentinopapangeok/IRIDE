@@ -96,7 +96,8 @@ def generate(registry, config, workdir, product=None):
         if not artifacts:
             continue
         evidence += '<section><h2>'+esc(row['product'])+' · '+esc(row['acquired_at'])+'</h2><p>'+esc(row['status'])+'</p>'
-        evidence += '<p>'+esc('; '.join(provenance.get('acceptance_blockers',[])))+'</p>'
+        notes=provenance.get('method_notes',provenance.get('acceptance_blockers',[]))
+        evidence += '<p>'+esc('; '.join(notes))+'</p>'
         for artifact in artifacts:
             path = Path(artifact)
             if not path.exists():
@@ -117,11 +118,11 @@ def generate(registry, config, workdir, product=None):
             continue
         if cfg.get('adapter')!='landsat_l2' or cfg.get('units')!='degree_Celsius':
             continue
-        observations = [(row['acquired_at'],json.loads(row['metrics'])) for row in current.values() if row['product']==p and row['status']=='DIAGNOSTIC' and all(k in json.loads(row['metrics']) for k in ('rmse','mae','bias'))]
+        observations = [(row['acquired_at'],json.loads(row['metrics'])) for row in current.values() if row['product']==p and row['status'] in ('DIAGNOSTIC','PROCESSED') and all(k in json.loads(row['metrics']) for k in ('rmse','mae','bias'))]
         if len(observations)>=2:
             from .thermal_plots import make_trend
             path = make_trend(observations,workdir/'report',p)
-            evidence += '<section><h2>'+esc(p)+' · metrics over time</h2><img style="max-width:100%;width:700px" src="'+esc(quote(path.name))+'" alt="Preliminary error metrics over time"></section>'
+            evidence += '<section><h2>'+esc(p)+' · metrics over time</h2><img style="max-width:100%;width:700px" src="'+esc(quote(path.name))+'" alt="Thermal KPI metrics over time"></section>'
     from .aod_reporting import comparison_html,circular_comparison_html
     evidence += comparison_html(rows)
     evidence += circular_comparison_html(rows)

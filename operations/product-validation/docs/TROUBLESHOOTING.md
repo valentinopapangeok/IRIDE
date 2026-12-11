@@ -18,7 +18,7 @@
 | No matching S5 product for a reference day | Inspect `thermal_match_downloads.json`. Reference availability and production delivery availability are independent. |
 | `PENDING_REFERENCE` | No downloaded usable same-day reference over the product's domain. Refresh with `--landsat`; inspect catalogue eligibility and scene receipts. |
 | `REJECTED_QA` | Inspect scene pair counts and QA/support settings. Do not weaken filters solely to force an accepted sample. |
-| `DIAGNOSTIC` and zero sample coverage | Expected current thermal behavior: timing, approved QA, sub-AOIs, spatial tolerance and campaign aggregation are not finalized. Metrics are preserved. |
+| `PROCESSED` with no qualifying KPI dates | The comparison ran. Check `report/kpi_dates.csv` for each area's evaluated score and PASS/FAIL result; dates without usable reference support do not qualify. The legacy sample counter is separate from operational KPI-date reporting. |
 | Negative R² | Predictive R² can be negative; it is not squared correlation. Review the reference spread, bias and distribution. |
 | Missing rRMSE | Check normalization configuration, paired values and zero reference mean. Celsius mean normalization is explicit for current thermal products. |
 | Opening a moved report breaks images | Evidence links are relative to the full workdir; keep reports/results together. Cached receipts contain absolute paths and need deliberate migration. |
