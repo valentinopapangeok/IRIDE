@@ -38,6 +38,47 @@ def load_records(index,start,networks=None,require_all=True):
     return records,receipts,bool(receipts)
 
 
+def recover_pending_output(session,base_url,job,remote,path,policy):
+    """Recover a complete, verified file even if MeteoHub still reports PENDING."""
+    if remote.get('status')!='PENDING':return False
+    name=remote.get('fileoutput')
+    try:size=int(remote.get('filesize') or 0)
+    except (TypeError,ValueError):return False
+    if not isinstance(name,str) or not name or size<=0:return False
+    limit=int(policy['maximum_extract_mb'])*1024*1024
+    if size>limit:raise ValueError('Gauge extraction exceeds configured download limit')
+    payload=job['payload'];args=remote.get('args',{})
+    same=(remote.get('name')==payload.get('request_name') and
+        set(args.get('dataset_names',[]))==set(payload['dataset_names']) and
+        args.get('only_reliable') is True and args.get('output_format')==payload['output_format'] and
+        args.get('filters',{})==payload.get('filters',{}) and
+        all(parse_time(args['reftime'][k])==parse_time(payload['reftime'][k]) for k in ('from','to')))
+    if not same:raise ValueError('Pending gauge output does not match the saved request')
+    folder=Path(path).parent/job['signature'];folder.mkdir(parents=True,exist_ok=True)
+    partial=folder/'gauges.part'
+    try:
+        with session.get(base_url+'/api/data/'+quote(name,safe=''),stream=True,timeout=(15,90)) as response:
+            if response.status_code==404:return False
+            response.raise_for_status()
+            length=response.headers.get('Content-Length')
+            if length is not None and int(length)!=size:return False
+            written=0
+            with partial.open('wb') as f:
+                for chunk in response.iter_content(1024*1024):
+                    written+=len(chunk)
+                    if written>size:raise ValueError('Gauge output exceeds reported size')
+                    f.write(chunk)
+            if written!=size:return False
+        records,excluded=parse_gauges(partial.read_text(encoding='utf-8'))
+        if not records:raise ValueError('Pending gauge output contains no valid observations')
+        checksum=digest(partial);target=folder/(checksum+'.jsonl');partial.replace(target)
+        job.update(status='SUCCESS',remote_status_at_recovery='PENDING',remote_fileoutput=name,
+            file=str(target.resolve()),sha256=checksum,records=len(records),excluded=excluded,
+            retrieved_at=datetime.now(timezone.utc).isoformat())
+        return True
+    finally:partial.unlink(missing_ok=True)
+
+
 def refresh_regional_gauges(config,base,workdir,deliveries):
     with exclusive_lock(Path(workdir)/'cache/reference/regional_gauges/refresh.lock'):
         return _refresh_regional_gauges(config,base,workdir,deliveries)
@@ -127,6 +168,8 @@ def _refresh_regional_gauges(config,base,workdir,deliveries):
                 checksum=digest(partial);target=folder/(checksum+'.jsonl');partial.replace(target)
                 job.update(status='SUCCESS',remote_fileoutput=name,file=str(target.resolve()),sha256=checksum,records=len(records),excluded=excluded,retrieved_at=datetime.now(timezone.utc).isoformat());downloaded+=1
             finally:partial.unlink(missing_ok=True)
+        elif state=='PENDING' and recover_pending_output(session,base_url,job,remote,path,policy):
+            downloaded+=1
         elif state in ('FAILURE','FAILED','ERROR','REVOKED'):
             job['status']=state;errors.append({'request_id':job['request_id'],'status':state})
         else:job['status']=state
