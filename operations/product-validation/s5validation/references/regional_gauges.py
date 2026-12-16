@@ -243,7 +243,8 @@ def archive_cached_extracts(session,base_url,index,path,policy=None):
     """
     archived=0
     for job in index.get('jobs',[]):
-        if job.get('status')!='SUCCESS' or job.get('remote_archived_at') or job.get('remote_deleted_at'):continue
+        if (job.get('status')!='SUCCESS' or job.get('remote_archived_at') or
+            job.get('remote_deleted_at') or job.get('remote_missing_at')):continue
         payload=job.get('payload',{})
         if not payload.get('request_name'):
             # Legacy/synthetic cache entries have no provider identity and are
@@ -258,6 +259,11 @@ def archive_cached_extracts(session,base_url,index,path,policy=None):
         if not matches:
             response=session.get(base_url+'/api/requests',params={'id':job['request_id'],'archived':'true'},timeout=(15,60));response.raise_for_status()
             matches=[r for r in response.json() if str(r['id'])==str(job['request_id'])]
+        if not matches:
+            # The provider may have expired a remote request after its verified
+            # local cache was saved. Record that fact and continue to other jobs.
+            job['remote_missing_at']=datetime.now(timezone.utc).isoformat()
+            save_json(path,index);continue
         if len(matches)!=1:raise ValueError('Cleanup request ID not uniquely listed')
         remote=matches[0];args=remote.get('args',{})
         same=(remote.get('name')==payload['request_name'] and
