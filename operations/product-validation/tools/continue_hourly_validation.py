@@ -70,10 +70,8 @@ def main(argv=None):
     if args.downloader_credentials_file:
         config.setdefault('references', {})['credentials_file'] = str(args.downloader_credentials_file.expanduser())
     config['delivery']['manifest'] = str(workdir / 'deliveries.json')
-    # This worker preserves remote extracts. Quota recycling is independent of
-    # local cache persistence and is not needed to resume the November campaign.
-    config['precipitation']['archive_verified_remote_extracts'] = False
-    config['precipitation']['delete_verified_remote_extracts'] = False
+    # Respect the configured remote-extract cleanup policy. Cleanup is limited
+    # to verified local cache-backed requests and always retains local data.
 
     from s5validation.bootstrap import initialize
     from s5validation.downloads import save_json
