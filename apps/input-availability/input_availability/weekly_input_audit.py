@@ -436,8 +436,8 @@ def checker_for(adapter_name: str):
         "cdse_sentinel3_wst": lambda audit, day: cdse_has_day(audit, day, "WST"),
         "cdse_sentinel3_olci_snow": lambda audit, day: cdse_has_day(audit, day, "", contains_name="OL_2_LFR"),
         "cdse_sentinel3_synergy_aod": lambda audit, day: cdse_has_day(audit, day, "SY_2_AOD___"),
-        "earthdata_modis_lst": lambda audit, day: modis_has_day(audit, "MOD11A1", "061", day),
-        "earthdata_modis_aod": lambda audit, day: modis_has_day(audit, "MCD19A2", "061", day),
+        "viirs_lst": lambda audit, day: viirs_pair_has_day(day, "VJ121A1D", "VJ221A1D"),
+        "viirs_aod": lambda audit, day: viirs_pair_has_day(day, "VJ119A2", "VJ219A2"),
         "viirs_n20_sst": lambda audit, day: cmr_has_day("VIIRS_N20-STAR-L2P-v2.80", day),
         "viirs_n21_sst": lambda audit, day: cmr_has_day("N21-VIIRS-L2P-ACSPO-v2.80", day),
         "viirs_n20_snow": lambda audit, day: cmr_has_day("VJ110A1F", day, version="2", bounding_box=audit.AOI_ITALY_BBOX),
@@ -464,6 +464,18 @@ def checker_for(adapter_name: str):
         "cdsapi_cams_aod": lambda audit, day: infer_only_has_day("cdsapi_cams_aod", day),
         "copernicusmarine_cmems": lambda audit, day: infer_only_has_day("copernicusmarine_cmems", day),
     }.get(adapter_name)
+
+
+def viirs_pair_has_day(day: dt.date, primary: str, fallback: str) -> tuple[str, str, str]:
+    primary_result = cmr_has_day(primary, day, version="002", bounding_box=AOI_ITALY_BBOX)
+    if primary_result[0] == "present":
+        return primary_result
+    fallback_result = cmr_has_day(fallback, day, version="002", bounding_box=AOI_ITALY_BBOX)
+    if fallback_result[0] == "present":
+        return fallback_result
+    return ("missing" if "missing" in (primary_result[0], fallback_result[0]) else "unknown",
+            str(int(primary_result[1] or 0) + int(fallback_result[1] or 0)),
+            f"NOAA-20: {primary_result[2]}; NOAA-21: {fallback_result[2]}")
 
 
 def daily_rows(latest_rows: list[dict], run_at: str, audit) -> list[dict]:

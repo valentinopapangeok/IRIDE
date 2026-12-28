@@ -982,11 +982,11 @@ def run_replacement_pair(
     }
 
 
-def run_replacement_viirs_lst(adapter: Adapter) -> dict:
+def run_viirs_lst(adapter: Adapter) -> dict:
     return run_replacement_pair(adapter, primary_code="VJ121A1D.002", fallback_code="VJ221A1D.002", bounding_box=AOI_ITALY_BBOX)
 
 
-def run_replacement_viirs_aod(adapter: Adapter) -> dict:
+def run_viirs_aod(adapter: Adapter) -> dict:
     return run_replacement_pair(adapter, primary_code="VJ119A2.002", fallback_code="VJ219A2.002", bounding_box=AOI_ITALY_BBOX)
 
 
@@ -1162,7 +1162,6 @@ def run_gportal_gcomc_l2_aod(adapter: Adapter) -> dict:
 ADAPTERS = [
     Adapter("cdse_sentinel3_lst", "01/10", "Sentinel-3 LST", (), run_s3_lstr),
     Adapter("gportal_gcomc_l3_lst", "01", "GCOM-C L3 LST", (), run_gportal_gcomc_l3_lst),
-    Adapter("earthdata_modis_lst", "01", "MODIS LST", ("EARTHDATA_USER", "EARTHDATA_PASSWORD"), run_modis_lst),
     Adapter("cdsapi_era5_land", "01", "ERA5-Land skin temperature", ("CDS_URL", "CDS_KEY"), run_era5_land),
     Adapter("cdsapi_era5", "01", "ERA5 skin temperature", ("CDS_URL", "CDS_KEY"), run_era5_single_level),
     Adapter("cdse_sentinel3_wst", "02/11", "Sentinel-3 WST", (), run_s3_wst),
@@ -1186,9 +1185,8 @@ ADAPTERS = [
     Adapter("cdsapi_cams_aod", "09", "CAMS atmospheric composition forecast", ("ADS_URL", "ADS_KEY"), run_cams_aod),
     Adapter("cdse_sentinel3_synergy_aod", "09", "Sentinel-3 SYNERGY AOD", (), run_s3_synergy_aod),
     Adapter("gportal_gcomc_l2_aod", "09", "GCOM-C SGLI L2 Atmosphere ARNP", (), run_gportal_gcomc_l2_aod),
-    Adapter("earthdata_modis_aod", "09", "MODIS AOD", ("EARTHDATA_USER", "EARTHDATA_PASSWORD"), run_modis_aod),
-    Adapter("replacement_viirs_lst", "01", "VIIRS LST replacement", (), run_replacement_viirs_lst, section="replacement"),
-    Adapter("replacement_viirs_aod", "09", "VIIRS AOD replacement", (), run_replacement_viirs_aod, section="replacement"),
+    Adapter("viirs_lst", "01", "VIIRS LST (primary NOAA-20, fallback NOAA-21)", (), run_viirs_lst),
+    Adapter("viirs_aod", "09", "VIIRS AOD (primary NOAA-20, fallback NOAA-21)", (), run_viirs_aod),
 ]
 
 
