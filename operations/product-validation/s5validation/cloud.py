@@ -102,7 +102,7 @@ class CloudAdapter:
             reference_cloud_fraction=fraction[valid])
         save_json(folder/'metrics.json',metrics)
         provenance['artifacts']=[str(paired.resolve()),str((folder/'metrics.json').resolve())]+plot_cloud(p,r,lat,lon,metrics,folder)
-        return persist_outcome(folder,Outcome('DIAGNOSTIC','Hourly MSG/MTG cloud cross-comparison; no accepted campaign samples','AVAILABLE',metrics=metrics,provenance=provenance))
+        return persist_outcome(folder,Outcome('PROCESSED','Hourly MSG/MTG cloud comparison completed under the configured KPI method','AVAILABLE',metrics=metrics,provenance=provenance))
 
 
 def plot_cloud(predicted,reference,latitude,longitude,metrics,folder):

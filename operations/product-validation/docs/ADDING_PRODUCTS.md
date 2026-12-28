@@ -1,6 +1,6 @@
 # Adding a validation product
 
-The repository contains all eleven S5-02 requirement definitions. Product 04 has an initial [hourly regional-gauge adapter](PRECIPITATION.md); live comparisons remain diagnostic pending unit confirmation. Product 06 uses the [hourly MSG cloud adapter](CLOUD.md). Products 07/08 use the monthly GOSAT adapter described in [GOSAT.md](GOSAT.md). Product 05 has a draft diagnostic adapter; product 09 has the user-approved operational circular adapter. Start with one product end to end, using synthetic/offline fixtures before optional real-data integration. Product frequency, reference availability, proposed observation volume and scientific accuracy are separate concerns.
+The repository contains all eleven S5-02 requirement definitions. Product 04 uses the official [hourly regional-gauge KPI](PRECIPITATION.md). Product 06 uses the [hourly MSG cloud comparison](CLOUD.md). Products 07/08 use the monthly GOSAT method described in [GOSAT.md](GOSAT.md), and remain pending for months without reference data. Product 05 retains its draft method; product 09 has the user-approved operational circular adapter. Start with one product end to end, using synthetic/offline fixtures before optional real-data integration. Product frequency, reference availability, proposed observation volume and scientific accuracy are separate concerns.
 
 ## 1. Define the observable and method
 

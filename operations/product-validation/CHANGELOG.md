@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- Record completed MSG cloud and sufficiently covered monthly GOSAT comparisons as PROCESSED; keep KPI pass/fail separate from processing status and missing references as PENDING_REFERENCE.
+- Update product 04, 06, 07 and 08 method documentation to describe the official comparison and current October/November reference availability.
+- Regenerate the November KPI report from cached evidence and report monthly KPI outcomes in CLI status output.
+
 - Adopt the validated ERA5 FDIR/CDIR clear-cell comparison as the default product 03 method, with 25% sub-AOI support, daily CDIR downloads for live months, cached monthly-file reuse and a shared two-request CDS cycle budget.
 
 - Add an isolated, cached ERA5 FDIR/CDIR clear-cell trial for product 03, with per-sub-AOI minimum support, explicit unsupported-hour status, and separate October/November method signatures. The operative method and 20% rRMSE target remain unchanged.

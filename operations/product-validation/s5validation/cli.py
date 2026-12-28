@@ -130,12 +130,12 @@ def main(argv=None,default_base=None):
         if not args.run and not args.status and not args.report and not args.inventory_only and not args.landsat_search:
             summary = run(registry,config,base,args.workdir,products=selected_products)
             print('Run: '+str(summary))
-        print(status(registry,config,selected_products[0] if len(selected_products or []) == 1 else None))
         if not args.status:
             report = generate(registry,config,args.workdir,selected_products[0] if len(selected_products or []) == 1 else None)
             print(f'Report: {report.resolve()}')
             if args.open_report:
                 webbrowser.open(report.resolve().as_uri())
+        print(status(registry,config,selected_products[0] if len(selected_products or []) == 1 else None,args.workdir))
         if args.run:
             print('RUN COMPLETED WITH ERRORS' if operational_run['errors'] else 'RUN COMPLETED SUCCESSFULLY')
             return 2 if operational_run['errors'] else 0

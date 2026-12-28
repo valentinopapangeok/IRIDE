@@ -65,5 +65,6 @@ class GOSATAdapter:
         save_json(folder/'metrics.json',metrics)
         provenance['artifacts']=[str(target.resolve()),str((folder/'metrics.json').resolve())]
         provenance['coverage_definition']='Italy intersection of matched valid native GOSAT cells / Italy AOI area (equal-area CRS); partial product support separately recorded per cell'
-        status='DIAGNOSTIC' if metrics['coverage_meets_requirement'] else 'REJECTED_QA'
-        return persist_outcome(folder,Outcome(status,'Monthly GOSAT comparison; no accepted campaign samples' if status=='DIAGNOSTIC' else 'Matched GOSAT cells cover less than required Italy AOI fraction','AVAILABLE',metrics=metrics,provenance=provenance))
+        status='PROCESSED' if metrics['coverage_meets_requirement'] else 'REJECTED_QA'
+        reason='Monthly GOSAT comparison completed; the monthly KPI result is reported separately' if status=='PROCESSED' else 'Matched GOSAT cells cover less than required Italy AOI fraction'
+        return persist_outcome(folder,Outcome(status,reason,'AVAILABLE',metrics=metrics,provenance=provenance))

@@ -144,16 +144,27 @@ def generate(registry, config, workdir, product=None):
     return report
 
 
-def status(registry,config,product=None):
-    lines = ['S5-02 Validation — sample coverage']
+def status(registry,config,product=None,workdir=None):
+    lines = ['S5-02 Validation — processing and KPI status']
+    summary_path=Path(workdir)/'report'/'kpi_monthly_summary.json' if workdir else None
+    summaries=json.loads(summary_path.read_text(encoding='utf-8')) if summary_path and summary_path.exists() else []
     for p,cfg in config['products'].items():
         if product and p != product:
             continue
-        if cfg.get('adapter')=='aeronet_circular':
-            from .aod_reporting import circular_working_counts
-            for month,value in sorted(circular_working_counts(registry.rows(p)).items()):
-                lines.append(f"{p} {month}: {value['passing']} passing station-days; North/Center/South {dict(value['areas'])}; working monthly objective ≥5.")
-        total,_,label = progress(registry,config,p)
-        lines.append(f'{p} {cfg["name"]}: {total}/{cfg["sample_target"]} accepted registry {cfg["sample_unit"]} — {label}')
-    lines.append('Delivery states: '+str(dict(Counter(r['status'] for r in registry.rows(product)))))
+        states=Counter(row['status'] for row in registry.rows(p))
+        state_text=', '.join(f'{name} {count}' for name,count in sorted(states.items())) or 'no deliveries'
+        monthly=[row for row in summaries if row.get('product')==p]
+        latest=max(monthly,key=lambda row:row.get('month','')) if monthly else None
+        if latest is None:
+            kpi_text='no saved monthly KPI result'
+        elif latest.get('monthly_target_met') is True:
+            kpi_text=f"{latest['month']} KPI PASS ({latest['qualifying_count']}/{latest['target']})"
+        elif 'PENDING_REFERENCE' in latest.get('processing_statuses',[]):
+            kpi_text=f"{latest['month']} KPI pending reference"
+        elif latest.get('unit')=='month' and latest.get('qualifying_count',0)==0:
+            kpi_text=f"{latest['month']} KPI not evaluated"
+        else:
+            kpi_text=f"{latest['month']} KPI target not met ({latest['qualifying_count']}/{latest['target']})"
+        lines.append(f'{p} {cfg["name"]}: {state_text}; {kpi_text}')
+    lines.append('PROCESSED means the comparison ran. PASS/FAIL is the separate KPI outcome.')
     return '\n'.join(lines)

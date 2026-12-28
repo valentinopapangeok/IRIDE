@@ -11,6 +11,10 @@ from .references.regional_gauges import load_records
 from .references.landsat import load_geometry,resolve_path
 
 
+def artifact_hashes(paths):
+    return {str(Path(path).resolve()):digest(Path(path)) for path in paths if Path(path).is_file()}
+
+
 class PrecipitationAdapter:
     def __init__(self,config,base):self.config=config;self.base=base
 
@@ -78,10 +82,17 @@ class PrecipitationAdapter:
             'evaluable_rainy_station_hours':sum(r['reference']>0 for r in matched),
             'excluded_dry_station_hours':len(matched)-len(pairs)}
         if not pairs:
+            artifacts=[folder/'paired_data.json',folder/'matched_all_conditions.json',folder/'pixel_area_support.json']
             return persist_outcome(folder,Outcome('REJECTED_QA','No evaluable positive-rainfall gauge hours','AVAILABLE',
                 metrics=dict(n=0,**support),provenance={'method':policy['method_version'],'method_signature':signature,
-                'inputs':inputs,'excluded':excluded,'artifacts':[str((folder/'paired_data.json').resolve()),str((folder/'matched_all_conditions.json').resolve()),str((folder/'pixel_area_support.json').resolve())]}))
-        if len(pairs)<policy['minimum_pairs']:return Outcome('REJECTED_QA','Too few valid gauge/product pairs','AVAILABLE',metrics={'n':len(pairs)},provenance={'excluded':excluded})
+                'inputs':inputs,'excluded':excluded,'artifacts':[str(p.resolve()) for p in artifacts],
+                'artifact_sha256':artifact_hashes(artifacts)}))
+        if len(pairs)<policy['minimum_pairs']:
+            artifacts=[folder/'paired_data.json',folder/'matched_all_conditions.json',folder/'pixel_area_support.json']
+            return persist_outcome(folder,Outcome('REJECTED_QA','Too few valid gauge/product pairs','AVAILABLE',
+                metrics={'n':len(pairs)},provenance={'method':policy['method_version'],'method_signature':signature,
+                'inputs':inputs,'excluded':excluded,'artifacts':[str(p.resolve()) for p in artifacts],
+                'artifact_sha256':artifact_hashes(artifacts)}))
         metrics=score_pairs(pairs,policy['rain_threshold_mm']);metrics.update(support);metrics['subareas']={a:score_pairs([r for r in pairs if r['area']==a],policy['rain_threshold_mm']) for a in ('North','Center','South')}
         pixel_rows=pixel_support['pixels'];target_rows=pixel_support['rainy_station_hours']
         metrics['pixel_area_support']={'diagnostic_only':True,
@@ -112,9 +123,11 @@ class PrecipitationAdapter:
             if m:m['reference_networks']=sorted({r['network'] for r in pairs if r['area']==area})
         metrics.update(unit='mm/hour accumulation',reference_hour=start.isoformat(),stations=len(pairs),rain_threshold_mm=policy['rain_threshold_mm'])
         save_json(folder/'paired_data.json',pairs);save_json(folder/'metrics.json',metrics)
+        artifacts=[folder/'paired_data.json',folder/'metrics.json',folder/'matched_all_conditions.json',folder/'pixel_area_support.json']
         return persist_outcome(folder,Outcome('PROCESSED','Hourly gauge comparison completed under the adopted operational precipitation method','AVAILABLE',metrics=metrics,
             provenance={'method':policy['method_version'],'method_signature':signature,'inputs':inputs,'excluded':excluded,
                 'limitations':['Product millimetres interpreted from processing code; delivered TIFF lacks units and XML uses generic labels.',
                     'Nearest containing product pixel at each gauge; point/area representativeness and gauge uncertainty remain.',
                     'No measured positional accuracy is inferred. Regional networks do not cover all of Italy.'],
-                'artifacts':[str((folder/'paired_data.json').resolve()),str((folder/'metrics.json').resolve()),str((folder/'matched_all_conditions.json').resolve()),str((folder/'pixel_area_support.json').resolve())]}))
+                'artifacts':[str(p.resolve()) for p in artifacts],
+                'artifact_sha256':artifact_hashes(artifacts)}))

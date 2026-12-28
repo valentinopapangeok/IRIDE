@@ -4,8 +4,11 @@ Running `main.py` from PyCharm automatically includes both products through the
 `gosat_monthly` adapter. With no campaign deliveries, no GOSAT requests are made.
 Ordinary local validation/status/report commands do not download references.
 Missing references give PENDING_REFERENCE; insufficient Italy coverage gives
-REJECTED_QA. Computed comparisons remain DIAGNOSTIC with no accepted samples.
-No dates or results are fabricated when products are absent.
+REJECTED_QA. A monthly comparison with sufficient reference coverage is recorded
+as PROCESSED; the monthly KPI result is reported separately. No dates or results
+are fabricated when products are absent. The October and November 2026 campaign
+months currently have no NIES GOSAT reference cache, so products 07/08 remain
+PENDING_REFERENCE for those months and are not scored as failures.
 
 Place `NIES_USER` and `NIES_PASSWORD` in the ignored `credentials/downloaders.env`
 (or the configured external downloader credential file). Existing shared

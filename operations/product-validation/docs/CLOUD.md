@@ -84,10 +84,12 @@ the entire hourly product:
    All-clear comparisons with no positive predictions/reference have undefined
    F1 and do not become passes. Missing reference/QA support is unevaluated.
 
-The above temporal and sampling settings are explicit defaults in `cloud`, not
-requirements inferred from the workbook. Results stay **DIAGNOSTIC**, with no
-accepted campaign samples. The workbook's 30 hourly productions remain hourly
-sample requirements. User clarification on October 20 fixes current reporting to hourly outputs; overall campaign KPI aggregation remains unspecified by the workbook.
+The above temporal and sampling settings are the operative cloud comparison
+method. A completed comparison is recorded as **PROCESSED**; its F1 result is
+reported separately as PASS or FAIL against the configured threshold. The
+workbook's 30 hourly productions remain hourly sample requirements. User
+clarification on October 20 fixes current reporting to hourly outputs; overall
+campaign KPI aggregation remains unspecified by the workbook.
 
 ## Limits and evidence
 
@@ -105,8 +107,8 @@ plot and class maps, confusion metrics
 for Italy and sub-AOIs, input hashes, source identifiers and limitations. Daily
 CSV/JSON summaries are written next to the HTML report. A missing reference gives
 PENDING_REFERENCE, insufficient paired support gives REJECTED_QA, and corrupt
-cache/unexpected formats produce ERROR. Diagnostic results never enter the accepted
-sample registry.
+cache/unexpected formats produce ERROR. Completed hourly comparisons remain
+separate from legacy accepted-sample accounting.
 
 Sources: [EUMETSAT Cloud Mask guide](https://user.eumetsat.int/s3/eup-strapi-media/pdf_clm_pg_6b00d53e6b.pdf),
 [cloud-mask code table](https://vocabulary-manager.eumetsat.int/vocabularies/GRIB/WMO/100/TABLE_CODE_FLAG/4.217),
