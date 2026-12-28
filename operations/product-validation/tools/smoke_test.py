@@ -46,12 +46,12 @@ def smoke(workdir):
     try:
         run(with_registry,config,base,workdir,'S5-02-01')
         row=with_registry.rows('S5-02-01')[0];metrics=json.loads(row['metrics'])
-        if row['status']!='DIAGNOSTIC' or metrics['n']!=4 or abs(metrics['rmse']-2)>1e-5:
+        if row['status']!='PROCESSED' or metrics['n']!=4 or abs(metrics['rmse']-2)>1e-5:
             raise RuntimeError('Synthetic comparison failed: '+row['reason'])
         if abs(metrics['relative_rmse_pct']-100*2/reference)>1e-4:
             raise RuntimeError('Synthetic rRMSE normalization failed')
         if with_registry.samples('S5-02-01'):
-            raise RuntimeError('Synthetic diagnostics must never count as accepted samples')
+            raise RuntimeError('Processed thermal comparisons must not count as accepted samples')
         report=generate(with_registry,config,workdir,'S5-02-01')
         print('PASS: synthetic thermal adapter, QA, native-cell aggregation, metrics, plots and registry')
         # Exercise product 03 through the same registry and report, with no provider access.

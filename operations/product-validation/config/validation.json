@@ -1335,7 +1335,7 @@
     "refresh_cached_references": false
   },
   "solar": {
-    "method_version": "era5-direct-normal-reference-v3-operative",
+    "method_version": "era5-direct-normal-clear-cell-v4-operative",
     "product_quantity": "direct_normal",
     "product_unit": "Wh/m2",
     "bounds": [
@@ -1367,13 +1367,19 @@
       "minimum_solar_elevation_degrees": 10,
       "minimum_reference_wh_m2": 20,
       "minimum_cell_coverage": 0.9,
-      "enable_reference_conversion": true
+      "enable_reference_conversion": true,
+      "cloud_selection": {
+        "method": "era5_fdir_over_cdir",
+        "minimum_transmission": 0.8,
+        "minimum_cdir_wh_m2": 20.0,
+        "minimum_subarea_fraction": 0.25
+      }
     },
     "method_acceptance": {
       "status": "operative",
-      "authority": "explicit_user_instruction_2026-10-21",
-      "method_id": "era5-direct-normal-reference-v3-operative",
-      "scope": "operational thematic validation; reference-only conversion with documented constant-DNI hourly assumption",
+      "authority": "explicit_user_instruction_2026-12-23",
+      "method_id": "era5-direct-normal-clear-cell-v4-operative",
+      "scope": "operational thematic validation; reference-only conversion and ERA5 FDIR/CDIR clear-cell selection with 25% sub-AOI support",
       "reference_dataset": "reanalysis-era5-single-levels",
       "uncertainty_policy": "retain approximate_geometry and sensitivity estimates; numerical acceptance uses central converted reference; thresholds unchanged"
     }
@@ -1441,7 +1447,7 @@
       "sir-toscana",
       "arpafvg"
     ],
-    "hours_per_request": 1,
+    "hours_per_request": 2,
     "maximum_extract_mb": 128,
     "status": "operative_uncertainty_lower_bound",
     "unit_authority": "Processing code converts input rain rates to mm/hour and accumulates the nominal hour; generic delivery XML is not a unit confirmation.",
@@ -1517,11 +1523,11 @@
       ]
     },
     "reference_condition": "positive_gauge_rainfall",
-    "method_authority": "Explicit user decisions 2026-10-22 and 2026-10-30: positive-rainfall gauge hours; unchanged raw 20% rRMSE; separate operational uncertainty-adjusted lower-bound pixel rule.",
+    "method_authority": "User-approved official product 04 KPI method: positive-rainfall gauge hours; unchanged raw 20% rRMSE retained separately; date decisions use the operative gauge-uncertainty lower-bound pixel and tile rule.",
     "uncertainty_adjustment": {
       "status": "operative",
       "method_id": "gauge-only-date-held-out-q20-pixel-tile-v1",
-      "additional_evidence_workdirs": ["../rain_rainy_only_campaign_20261022", "../../validation_app/rain_rainy_only_campaign_20261022"],
+      "additional_evidence_workdirs": [],
       "bootstrap_replicates": 500,
       "bootstrap_seed": 20261030,
       "lower_sigma_quantile": 0.2,

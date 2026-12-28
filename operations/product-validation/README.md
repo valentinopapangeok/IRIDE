@@ -2,9 +2,9 @@
 
 Manually launched scientific validation for IRIDE S5-02 products. The pipeline downloads production deliveries and reference data, applies quality filters, collocates observations, calculates metrics, and keeps a local SQLite registry with reproducible evidence and HTML reports.
 
-**Implemented:** production downloads for all eleven products; Landsat 8/9 thermal reference downloads and preliminary comparisons for **01 LST, 02 SST, 10 downscaled LST and 11 downscaled SST**. **05 Snow Cover** now has Sentinel-2 SCL download/QA/native-cell comparisons; **09 AOD** has public AERONET download and the approved 27.5 km circular daily comparison at 550 nm. **07 CH₄ and 08 CO₂** now have monthly GOSAT downloads and diagnostic comparisons; see [GOSAT methodology](docs/GOSAT.md). **06 Cloud** has hourly MSG downloads and diagnostic comparisons; see [Cloud methodology](docs/CLOUD.md). **04 Precipitation** has an initial hourly regional-gauge adapter with resumable MeteoHub extraction; see [Precipitation methodology](docs/PRECIPITATION.md). Initial live comparisons work; product 04 now uses user-selected positive-gauge-rainfall station-hours with the unchanged 20% threshold and separately records same-pixel gauge support for area-reference diagnostics. Delivery unit metadata remain unresolved.
+**Implemented:** production downloads for all eleven products; Landsat 8/9 thermal reference downloads and preliminary comparisons for **01 LST, 02 SST, 10 downscaled LST and 11 downscaled SST**. **05 Snow Cover** now has Sentinel-2 SCL download/QA/native-cell comparisons; **09 AOD** has public AERONET download and the approved 27.5 km circular daily comparison at 550 nm. **07 CH₄ and 08 CO₂** now have monthly GOSAT downloads and diagnostic comparisons; see [GOSAT methodology](docs/GOSAT.md). **06 Cloud** has hourly MSG downloads and diagnostic comparisons; see [Cloud methodology](docs/CLOUD.md). **04 Precipitation** has resumable MeteoHub gauge extraction and the approved official date KPI based on the gauge-uncertainty lower-bound pixel and tile rule; see [Precipitation methodology](docs/PRECIPITATION.md) and [operative KPI method](docs/PRECIPITATION_UNCERTAINTY.md). Raw 20% rRMSE remains reported separately and is not replaced by the lower bound. Delivery unit metadata remain unresolved.
 
-**03 Solar Radiation** now defaults to the user-adopted ERA5 reference-only direct-normal comparisons and CDS downloads; see [ERA5 method and geometry limitation](docs/SOLAR_ERA5.md). CAMS BNI remains an optional supplementary cross-check.
+**03 Solar Radiation** defaults to the user-adopted ERA5 direct-normal comparison with clear-cell screening (FDIR/CDIR >=0.8 and at least 25% sub-AOI cell support). CDS downloads and cached receipts cover both FDIR and clear-sky CDIR; see [ERA5 method and geometry limitation](docs/SOLAR_ERA5.md). CAMS BNI remains an optional supplementary cross-check.
 
 The official post-thematic positional processing-geometry KPI is integrated for
 all eleven products. Products 10 and 11 use all same-day mandatory Sentinel-3
@@ -57,7 +57,7 @@ The run discovers and downloads only those products in that date window, then
 executes thematic validation followed by each enabled post-thematic positional
 stage. The legacy singular `--product` and timestamp filters remain supported.
 
-Product 04 uses the integrated targeted regional-gauge adapter; missing reference extracts remain pending. Cloud and monthly GOSAT comparisons are integrated. Solar, snow and AOD run automatically; AOD uses the approved 27.5 km circular method at 550 nm. An operationally successful run does not imply accepted validation samples.
+Product 04 uses the integrated targeted regional-gauge adapter and the approved official uncertainty lower-bound date KPI; missing reference extracts remain pending. Cloud and monthly GOSAT comparisons are integrated. Solar, snow and AOD run automatically; AOD uses the approved 27.5 km circular method at 550 nm. An operationally successful run does not imply accepted validation samples.
 
 ## Run against production
 

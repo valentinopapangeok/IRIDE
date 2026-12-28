@@ -1,8 +1,14 @@
 # Changelog
 
+- Adopt the validated ERA5 FDIR/CDIR clear-cell comparison as the default product 03 method, with 25% sub-AOI support, daily CDIR downloads for live months, cached monthly-file reuse and a shared two-request CDS cycle budget.
+
+- Add an isolated, cached ERA5 FDIR/CDIR clear-cell trial for product 03, with per-sub-AOI minimum support, explicit unsupported-hour status, and separate October/November method signatures. The operative method and 20% rRMSE target remain unchanged.
+
 - Resolve nested provider credentials and reuse downloaded MSG scans after decode failures; compact continuation checkpoints.
 
 - Add quota-bounded, resumable November acquisition for products 03/04/06 with provider pacing, local cache reuse and an explicit credential checkpoint.
+
+- Add an isolated Level-2 reference trial for monthly products 07/08 using quality-filtered TROPOMI CH4 and ACOS GOSAT CO2 footprints; results stay diagnostic and separate from the NIES L3 adapter.
 
 - Recognize VIIRS source ID 5 in product 09 validation diagnostics so VIIRS station matches are not reported as unverified.
 

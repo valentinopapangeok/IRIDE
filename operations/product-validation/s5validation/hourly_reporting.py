@@ -60,13 +60,13 @@ def solar_subareas(row,config):
 
 
 def approved_solar_reference(row,config):
-    """Approval must match the recorded result, not just today's configuration."""
+    """Recorded operative or isolated-trial scoring authority must match config."""
     if row['product']!='S5-02-03' or row['status']!='PROCESSED':return False
     provenance=row.get('provenance',{})
     if isinstance(provenance,str):provenance=json.loads(provenance)
     acceptance=provenance.get('method_acceptance',{})
     policy=config.get('solar',{});current=policy.get('method_acceptance',{})
-    return (current.get('status')=='operative' and acceptance.get('status')=='operative'
+    return (current.get('status') in ('operative','trial') and acceptance.get('status')==current.get('status')
             and current.get('method_id')==policy.get('method_version')==provenance.get('method')==acceptance.get('method_id'))
 
 
@@ -91,6 +91,7 @@ def hourly_results(rows,config,workdir=None):
             value=m.get(metric) if m else None;status=row['status'];passes=None
             if status not in READY:evaluation=status
             elif not m:evaluation='NO_AREA_SUPPORT'
+            elif m.get('insufficient_clear_support'):evaluation='INSUFFICIENT_CLEAR_SUPPORT'
             elif m.get('approximate_geometry') and not approved_solar_reference(row,config):evaluation='APPROXIMATE_GEOMETRY'
             elif m.get('partial_reference_coverage'):evaluation='PARTIAL_REFERENCE_COVERAGE'
             elif m.get('insufficient_pairs'):evaluation='INSUFFICIENT_PAIRS'
@@ -142,8 +143,8 @@ def summarize(data):
                     'evaluated_hours':counts['PASS']+counts['FAIL'],'undefined_hours':counts['UNDEFINED'],
                     'pending_hours':sum(n for k,n in counts.items() if k.startswith('PENDING') or k=='DISCOVERED'),
                     'not_selected_hours':counts['NOT_SELECTED'],'qa_excluded_hours':counts['REJECTED_QA'],'error_hours':counts['ERROR'],
-                    'unsupported_hours':counts['NO_AREA_SUPPORT']+counts['INSUFFICIENT_PAIRS']+counts['PARTIAL_REFERENCE_COVERAGE'],
-                    'other_unevaluated_hours':sum(n for k,n in counts.items() if k not in ('PASS','FAIL','UNDEFINED','DISCOVERED','REJECTED_QA','ERROR','NO_AREA_SUPPORT','INSUFFICIENT_PAIRS','PARTIAL_REFERENCE_COVERAGE','NOT_SELECTED') and not k.startswith('PENDING'))})
+                    'unsupported_hours':counts['NO_AREA_SUPPORT']+counts['INSUFFICIENT_PAIRS']+counts['PARTIAL_REFERENCE_COVERAGE']+counts['INSUFFICIENT_CLEAR_SUPPORT'],
+                    'other_unevaluated_hours':sum(n for k,n in counts.items() if k not in ('PASS','FAIL','UNDEFINED','DISCOVERED','REJECTED_QA','ERROR','NO_AREA_SUPPORT','INSUFFICIENT_PAIRS','PARTIAL_REFERENCE_COVERAGE','INSUFFICIENT_CLEAR_SUPPORT','NOT_SELECTED') and not k.startswith('PENDING'))})
     return output
 
 
@@ -187,6 +188,6 @@ def comparison_html(rows,config,workdir):
             rr='—' if r['relative_rmse_pct'] is None else f'{r["relative_rmse_pct"]:.2f}%'
             f1='—' if r['f1'] is None else f'{r["f1"]:.4f}'
             detail.append('<tr>'+''.join(f'<td>{html.escape(str(v))}</td>' for v in (r['hour_start_utc'],r['area'],rr,f1,r['evaluation_status'],r['reference_pairs'],r['fp'] if r['fp'] is not None else '—',r['fn'] if r['fn'] is not None else '—'))+'</tr>')
-        support_note='<p>Product-first precipitation requests are region-scoped. For product 04, the rRMSE column is the unadjusted gauge comparison. PASS/FAIL is the separate uncertainty-adjusted lower-bound pixel decision with same-hour support and spatial gates; the full evidence is in precipitation_uncertainty.json. A lower bound passing 20% does not establish that true product RMSE is below 20%. Unselected hours are deferred, not failures.</p>' if product=='S5-02-04' else ''
+        support_note='<p>Product-first precipitation requests are region-scoped. Product 04 PASS/FAIL is the official uncertainty lower-bound KPI with same-hour support and spatial gates. Raw rRMSE is reported separately. A KPI pass means the calculated lower bound is within 20%; it does not assert that measured product RMSE is within 20%. Full evidence: precipitation_uncertainty.json. Unselected hours are deferred, not failures.</p>' if product=='S5-02-04' else ''
         body.append(support_note+f'<section><h2>{html.escape(product+" "+name)} · passing hours / evaluated hours</h2><p>Each distinct UTC production hour is scored separately. All eligible reference pairs within that hour are used. No errors, rRMSE or confusion counts are pooled across hours. Operational KPI target: five distinct qualifying dates per month, including at least one contribution from each sub-AOI; at least one passing hour qualifies a date. Multiple hours or areas on the same date do not multiply product KPIs. Thematic threshold results are separate from accepted campaign samples and overall compliance.</p><table><tr><th>Area</th><th>Passing/evaluated hours</th><th>Undefined</th><th>Pending</th><th>QA excluded</th><th>Errors</th><th>Insufficient area support</th><th>Not selected</th></tr>'+''.join(cells)+'</table><details><summary>Individual UTC-hour scores</summary><table><tr><th>Hour start (UTC)</th><th>Area</th><th>rRMSE</th><th>F1 (0–1)</th><th>Result</th><th>Reference pairs</th><th>False positives</th><th>False negatives</th></tr>'+''.join(detail)+'</table></details></section>')
     return '<p>Hourly products 03/04/06: <a href="hourly_scores.csv">individual hourly scores</a> · <a href="hourly_summary.csv">campaign and monthly hour counts</a>. Undefined metrics, QA exclusions and missing references are not scored as failures.</p>'+''.join(body)+dry_html

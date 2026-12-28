@@ -9,7 +9,7 @@ class KPITests(unittest.TestCase):
  def test_many_areas_and_hours_on_same_date_count_one_kpi(self):
   rows=[self.row(1,8,{'North':1,'Center':1,'South':1}),self.row(1,9,{'North':1,'Center':1,'South':1})]
   summary=next(s for s in monthly_summary(daily_scores(rows,self.cfg),self.cfg) if s['product']=='S5-02-06')
-  self.assertEqual(summary['qualifying_count'],1);self.assertTrue(summary['geographic_target_met']);self.assertFalse(summary['count_target_met'])
+  self.assertEqual(summary['qualifying_count'],1);self.assertFalse(summary['geographic_target_met']);self.assertFalse(summary['count_target_met'])
  def test_five_dates_in_only_one_area_do_not_meet_geographic_target(self):
   rows=[self.row(d,8,{'North':1}) for d in range(1,6)]
   s=next(s for s in monthly_summary(daily_scores(rows,self.cfg),self.cfg) if s['product']=='S5-02-06')

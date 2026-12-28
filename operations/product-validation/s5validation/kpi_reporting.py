@@ -74,7 +74,7 @@ def daily_scores(rows,config,workdir=None):
                         'evaluated_hours':item['evaluated_hours'],'passing_hours':item['passing_hours'],
                         'undefined_hours':0,'partial_hours':0,
                         'evaluation_status':'PASS' if item['passes'] else 'FAIL' if item['passes'] is False else 'UNEVALUATED',
-                        'processing_status':'UNCERTAINTY_LOWER_BOUND'})
+                        'processing_status':'OFFICIAL_KPI'})
     for row in rows:
         p=row['product']
         if p in HOURLY:continue
@@ -110,9 +110,12 @@ def monthly_summary(data,config):
                 spread=None
                 covered_dates=set(distinct)
                 year,month=map(int,month.split('-'))
-                required_dates=max(1,math.ceil(calendar.monthrange(year,month)[1] * policy.get('minimum_subarea_date_fraction',.1)))
-                subarea_coverage_met=all(passing[a] for a in AREAS[1:])
-                shared_date_target_met=len(covered_dates)>=required_dates and subarea_coverage_met
+                required_dates=1
+                # Monthly references have their own explicit coverage gate in
+                # the adapter. Their KPI is one supported month; do not require
+                # daily-product North/Center/South coverage as a second gate.
+                subarea_coverage_met=None
+                shared_date_target_met=None
             else:
                 covered_dates=set(distinct)
                 year,month=map(int,month.split('-'))
@@ -121,7 +124,7 @@ def monthly_summary(data,config):
                 shared_date_target_met=len(covered_dates)>=required_dates and subarea_coverage_met
             count_met=len(distinct)>=target
             output.append({'product':product,'month':f'{year:04d}-{month:02d}' if isinstance(month,int) else month,'unit':'month' if monthly else 'distinct_date','target':target,'qualifying_dates':distinct,'qualifying_count':len(distinct),
-                           'count_target_met':count_met,'geographic_target_met':shared_date_target_met,'covered_dates':sorted(covered_dates),'subarea_coverage_met':subarea_coverage_met,'required_covered_dates':required_dates,'monthly_target_met':count_met and shared_date_target_met,
+                           'count_target_met':count_met,'geographic_target_met':shared_date_target_met,'covered_dates':sorted(covered_dates),'subarea_coverage_met':subarea_coverage_met,'required_covered_dates':required_dates,'monthly_target_met':count_met if monthly else count_met and shared_date_target_met,
                            'areas':{a:{'passing':len(passing[a]),'evaluated':len(evaluated[a]),'dates':passing[a],
                                        'undefined_dates':sum(r['evaluation_status']=='UNDEFINED' or (r['passes'] is None and r['undefined_hours']>0) for r in rs),
                                        'partial_dates':sum(r['partial_hours']>0 or r['evaluation_status']=='PARTIAL_REFERENCE_COVERAGE' for r in rs),
@@ -142,5 +145,5 @@ def comparison_html(rows,config,workdir):
         ratios=[f"{s['areas'][a]['passing']}/{s['areas'][a]['evaluated']}" for a in AREAS]
         state='Target met' if s['monthly_target_met'] else 'Pending / shortfall'
         lines.append('<tr>'+''.join('<td>'+html.escape(str(x))+'</td>' for x in [s['product'],s['month'],f"{s['qualifying_count']}/{s['target']}",*ratios,state])+'</tr>')
-    rain_note=('<p>Product 04 uses the documented gauge-only uncertainty lower bound, 50 evaluable rainy pixels, mean rain ≥1 mm, ≥50% adjusted passing pixels and ≥50% 25 km tile spread in one UTC hour. The adjusted score is an optimistic theoretical lower bound, not measured product RMSE. Raw rRMSE remains available beside it. <a href="precipitation_uncertainty.json">Full product 04 evidence and decisions</a>.</p>' if rain else '')
+    rain_note=('<p>Product 04 official date KPI: gauge-only uncertainty lower bound, 50 evaluable rainy pixels, mean rain ≥1 mm, ≥50% passing pixels and ≥50% 25 km tile spread in one UTC hour. Raw rRMSE is reported separately. A KPI pass means the calculated lower bound is within 20%; it does not assert that measured product RMSE is within 20%. <a href="precipitation_uncertainty.json">Full product 04 evidence and decisions</a>.</p>' if rain else '')
     return '<section><h2>Monthly operational KPI dates</h2><p>Five distinct dates per daily product, including hourly products; at least one qualifying date per North/Center/South. One passing hour qualifies an hourly date. Monthly products: one reference-supported month, retaining the coverage gate. Counts use thematic thresholds, not legacy reference-sample units or overall contractual acceptance. Whole-AOI scores describe sampled support, not every pixel.</p>'+rain_note+'<p><a href="kpi_dates.csv">Date detail</a> · <a href="kpi_monthly_summary.json">Monthly counts and exclusions</a></p><table><tr><th>Product</th><th>Month</th><th>Distinct dates / target</th><th>Whole AOI</th><th>North</th><th>Center</th><th>South</th><th>Count + geographic target</th></tr>'+''.join(lines)+'</table></section>'

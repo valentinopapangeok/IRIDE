@@ -49,12 +49,25 @@ def unpack_download(raw, destination):
         with zipfile.ZipFile(raw) as archive:
             members = [n for n in archive.namelist() if n.lower().endswith('.nc')]
             if len(members) != 1:
-                raise ValueError('Expected one ERA5 FDIR NetCDF in CDS archive')
+                raise ValueError('Expected one ERA5 NetCDF in CDS archive')
             # Stream a member to a fixed destination; never trust archive paths.
             with archive.open(members[0]) as source, destination.open('wb') as target:
                 shutil.copyfileobj(source, target)
     else:
         shutil.copyfile(raw, destination)
+
+
+def make_client(config, base):
+    import cdsapi
+    values = downloader_credentials(config, base)
+    if not values.get('CDS_KEY'):
+        raise ValueError('CDS_KEY required in downloader credentials')
+    url = values.get('CDS_URL', 'https://cds.climate.copernicus.eu/api')
+    parsed = urlsplit(url)
+    if parsed.scheme != 'https' or parsed.hostname != 'cds.climate.copernicus.eu' or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError('CDS_URL must use the official HTTPS CDS API endpoint')
+    return cdsapi.Client(url=url, key=values['CDS_KEY'], quiet=True, debug=False,
+                         retry_max=2, timeout=60)
 
 
 def refresh_era5_direct(config, base, workdir, deliveries):
@@ -71,6 +84,12 @@ def refresh_era5_direct(config, base, workdir, deliveries):
     request_limit = int(policy.get('max_daily_requests_per_run', 2))
     if request_limit < 1:
         raise ValueError('solar.max_daily_requests_per_run must be positive')
+    clear_result = {'new_downloaded_references': 0, 'reused_references': 0,
+                    'requested': 0, 'pending_days': [], 'deferred_days': []}
+    if policy.get('era5_direct', {}).get('cloud_selection'):
+        from .era5_clear_sky_direct import refresh_era5_clear_sky_direct
+        clear_result = refresh_era5_clear_sky_direct(config, base, workdir, deliveries, request_limit)
+    request_limit -= clear_result['requested']
     requested = 0; deferred = []
     for day in days:
         request = request_for(day, policy['bounds'])
@@ -84,16 +103,7 @@ def refresh_era5_direct(config, base, workdir, deliveries):
         raw = folder/'response.part'; temporary = folder/'fdir.part.nc'
         try:
             if client is None:
-                import cdsapi
-                values = downloader_credentials(config, base)
-                if not values.get('CDS_KEY'):
-                    raise ValueError('CDS_KEY required in downloader credentials')
-                url = values.get('CDS_URL', 'https://cds.climate.copernicus.eu/api')
-                parsed = urlsplit(url)
-                if parsed.scheme != 'https' or parsed.hostname != 'cds.climate.copernicus.eu' or parsed.username or parsed.password or parsed.query or parsed.fragment:
-                    raise ValueError('CDS_URL must use the official HTTPS CDS API endpoint')
-                client = cdsapi.Client(url=url, key=values['CDS_KEY'], quiet=True, debug=False,
-                                       retry_max=2, timeout=60)
+                client = make_client(config, base)
             print(f'ERA5 direct {day}: requesting daily FDIR', flush=True)
             client.retrieve(DATASET, request, str(raw))
             unpack_download(raw, temporary); validate_download(temporary, day)
@@ -114,5 +124,7 @@ def refresh_era5_direct(config, base, workdir, deliveries):
               'deferred_days': deferred, 'pending_days': pending})
     if errors:
         raise OSError(f'{len(errors)} ERA5 direct requests failed; see inventory/era5_direct_refresh.json')
-    return {'new_downloaded_references': downloaded, 'reused_references': reused,
-            'pending_days': pending, 'deferred_days': deferred}
+    return {'new_downloaded_references': downloaded + clear_result['new_downloaded_references'],
+            'reused_references': reused + clear_result['reused_references'],
+            'pending_days': sorted(set(pending + clear_result['pending_days'])),
+            'deferred_days': sorted(set(deferred + clear_result['deferred_days']))}

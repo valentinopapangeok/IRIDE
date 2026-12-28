@@ -135,7 +135,7 @@ def generate(registry, config, workdir, product=None):
 <div class="notice"><b>Methodology and interpretation</b><ul>{''.join('<li>'+esc(b)+'</li>' for b in blockers)}</ul><p>Sample coverage and scientific accuracy are separate requirements. No overall acceptance or three-month compliance is inferred.</p></div>
 <p>Delivery states: {esc(dict(counts)) if counts else 'No deliveries registered'}</p><details><summary>Legacy reference-sample accounting — separate from operational KPI dates</summary><div class="grid">{cards}</div></details>
 <h2>Reference evidence and comparisons</h2>{evidence}<h2>Delivery registry</h2><div class="scroll"><table><thead><tr>{''.join('<th>'+x+'</th>' for x in ['Product','Delivery','Revision','Acquisition','Validation','Reference','Reason','Metrics'])}</tr></thead><tbody>{table}</tbody></table></div>
-<p class="muted">Configuration source: {esc(config['methodology_source'])}. Product 04 uncertainty-adjusted lower-bound dates are reported as operative KPI evidence, while raw gauge comparisons and other diagnostic comparisons remain separate from accepted campaign samples and overall contractual acceptance.</p></main></html>'''
+<p class="muted">Configuration source: {esc(config['methodology_source'])}. Product 04 dates use the official gauge-uncertainty lower-bound KPI, with raw gauge rRMSE reported separately. Product KPI results and overall contractual acceptance are reported separately.</p></main></html>'''
     report = workdir/'report'/'validation_report.html'
     report.parent.mkdir(parents=True,exist_ok=True)
     temp = report.with_suffix('.tmp')

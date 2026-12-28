@@ -298,7 +298,7 @@ def evaluate(config, workdir):
     result = {'status': 'EVALUATED', 'method': policy['method_id'],
               'model_source': 'frozen_coefficients' if frozen else 'verified_local_evidence',
               'frozen_model_sha256': digest(Path(frozen)) if frozen else None,
-              'interpretation': 'uncertainty-adjusted theoretical lower bound; not measured product RMSE',
+              'interpretation': 'official product 04 date KPI; gauge-uncertainty lower-bound value, with raw rRMSE reported separately',
               'evidence_hours': len(hours), 'gauge_pair_count': len(pairs), 'detail': detail, 'hours': hour_rows, 'dates': date_rows, 'monthly': monthly}
     save_json(output/'precipitation_uncertainty.json', result)
     return result

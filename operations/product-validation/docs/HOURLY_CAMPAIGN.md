@@ -20,10 +20,11 @@ downloads production again.
 
 ## Provider pacing and resume behavior
 
-- **03 Solar:** CDS ERA5 direct-radiation requests run sequentially, at most two
-  daily files per acquisition cycle. The CDS client call waits for a queued
-  request to finish and download. A checkpointed cache index prevents duplicate
-  requests; failed or not-yet-available dates remain pending for the next cycle.
+- **03 Solar:** CDS ERA5 requests run sequentially, at most two per acquisition
+  cycle across daily clear-sky CDIR and daily FDIR. Verified monthly CDIR files
+  are reused. The CDS client call waits
+  for a queued request to finish and download. Checkpointed cache indexes prevent
+  duplicate requests; missing months and days remain pending for the next cycle.
 - **04 Precipitation:** the existing MeteoHub continuation checks free account
   quota and hourly request allowance, polls saved request IDs without duplicate
   submissions, and stops on quota or ambiguous-submission states.

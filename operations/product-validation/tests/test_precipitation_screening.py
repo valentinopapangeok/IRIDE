@@ -34,10 +34,11 @@ class ScreeningTests(unittest.TestCase):
         self.assertFalse(one['product_rain_detected']);self.assertTrue(three['product_rain_detected'])
         self.write([[-999]*3]*3);self.assertFalse(inspect_product(self.path,self.stations,.2,3)[0]['product_rain_detected'])
     def test_requests_only_wet_region_plus_independent_controls(self):
-        self.cached_catalogue();self.config['precipitation']['screening']['control_fraction']=1e-12
+        self.cached_catalogue();self.config['precipitation']['screening']['control_fraction']=1e-12;self.config['precipitation']['screening']['reference_event_hours']=[]
         targets=plan_requests(self.config,self.base,self.base,[self.delivery],{'jobs':[]})
         self.assertEqual(len(targets),1);self.assertEqual(targets[0]['networks'],['simnbo','simnpr']);self.assertEqual(targets[0]['stratum'],'product_rain')
         self.write([[0]*3]*3);self.config['precipitation']['screening']['control_fraction']=1
+        (self.base/'inventory/precipitation_screening.json').unlink()
         targets=plan_requests(self.config,self.base,self.base,[self.delivery],{'jobs':[]});self.assertTrue(all(r['stratum']=='product_dry_control' for r in targets))
     def test_catalogue_extracted_once_and_classified_by_network_and_subarea(self):
         raw=self.base/'gauges.jsonl';raw.write_text(json.dumps({'network':'dpcn-lazio','lat':4120000,'lon':1050000,'data':[{'vars':{'B01019':{'v':'South Lazio'}}}]}))
@@ -73,7 +74,7 @@ class ScreeningTests(unittest.TestCase):
             'data':[{'level':[1,None,None,None],'timerange':[1,0,3600],'vars':{'B13011':{'v':0}}}]}))
         save_json(self.base/'cache/reference/regional_gauges/index.json',{'jobs':[{'status':'SUCCESS','from':'2026-10-01T00:00:00Z','to':'2026-10-01T01:00:00Z','file':str(raw),'sha256':digest(raw),'payload':{'only_reliable':True,'output_format':'json','dataset_names':['simnbo','simnpr']}}]})
         out=PrecipitationAdapter(self.config,self.base).validate(self.delivery,self.config['products']['S5-02-04'],self.base)
-        self.assertEqual(out.status,'DIAGNOSTIC');self.assertTrue(out.metrics['partial_reference_coverage']);self.assertEqual(out.metrics['subareas']['North']['n'],1)
+        self.assertEqual(out.status,'PROCESSED');self.assertTrue(out.metrics['partial_reference_coverage']);self.assertEqual(out.metrics['subareas']['North']['n'],1)
         row={'product':'S5-02-04','delivery_id':'rain','revision':'r','acquired_at':self.delivery.acquired_at,'status':out.status,'metrics':out.metrics,'provenance':out.provenance}
         scores=hourly_results([row],self.config);whole=next(r for r in scores if r['area']=='Whole AOI')
         self.assertEqual(whole['evaluation_status'],'PARTIAL_REFERENCE_COVERAGE');self.assertIsNone(whole['passes'])
