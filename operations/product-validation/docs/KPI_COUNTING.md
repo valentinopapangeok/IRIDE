@@ -20,4 +20,13 @@ The report also writes `report/kpi_rankings.csv`. Within each product and month 
 
 No weighted composite blends metric value and sample count. For hourly products, a date/sub-AOI contributes its best passing hour by KPI value; ties use higher support count and then earlier UTC hour. Product 04 ranks the official adjusted lower passing-pixel fraction and records its evaluable rainy-pixel count, not the separate raw rRMSE. These ranks compare passing evidence and do not alter pass/fail status or monthly KPI counts.
 
+## Minimum support gates
+
+Two daily regional comparisons also require minimum matched-pair support before a date/sub-AOI can qualify:
+
+- S5-02-01 LST: at least **30 matched pixel pairs** per date and sub-AOI.
+- S5-02-09 AOD: at least **3 station-day pairs** per date and sub-AOI. Each station contributes at most one station-day pair for that date.
+
+Below the configured minimum, the regional score is marked `INSUFFICIENT_PAIRS` and does not qualify a date. Product 04 retains its existing **50 evaluable rainy-pixel** minimum inside the official hourly uncertainty rule. These support gates do not change the products’ rRMSE thresholds or the monthly date-count target.
+
 Thematic threshold success, adopted methodology, declared positional accuracy, legacy reference-sample bookkeeping and overall contractual acceptance are separate. Product 03's ERA5 reference-only conversion is explicitly adopted by the user on 21 October 2026. Its within-hour constant-DNI approximation and sensitivity evidence remain documented. Other products retain their existing processing/method status; report aggregation does not silently approve unresolved scientific assumptions. Quarterly reporting must show the three monthly results, without moving excess dates from one month into another.

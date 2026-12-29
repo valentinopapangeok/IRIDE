@@ -88,7 +88,9 @@ def daily_scores(rows,config,workdir=None):
             if not ready:status=row['status']
             elif monthly and not m.get('coverage_meets_requirement',False):status='PARTIAL_REFERENCE_COVERAGE'
             elif mm.get('n',0):
-                if value is None:status='UNDEFINED'
+                minimum=cfg.get('minimum_pairs_per_subaoi_date',0) if area!='Whole AOI' else 0
+                if mm.get('n',0)<minimum:status='INSUFFICIENT_PAIRS'
+                elif value is None:status='UNDEFINED'
                 else:status=evaluate_target(value,target['operator'],target['value']);passed=status=='PASS'
             out.append({'product':p,'date':row['acquired_at'][:7] if monthly else row['acquired_at'][:10],'area':area,'passes':passed,'revision':row['revision'],'evaluated_hours':0,'passing_hours':0,
                         'undefined_hours':0,'partial_hours':0,'evaluation_status':status,'processing_status':row['status']})
@@ -173,6 +175,8 @@ def passing_rankings(rows,config,workdir=None):
         for area in candidate_areas:
             result=area_metrics.get(area,{})
             value=result.get(target['metric']);pairs=result.get('n',0)
+            minimum=cfg.get('minimum_pairs_per_subaoi_date',0) if area!='Whole AOI' else 0
+            if pairs<minimum:continue
             if not pairs or not isinstance(value,(int,float)) or not math.isfinite(value):continue
             if evaluate_target(value,target['operator'],target['value'])!='PASS':continue
             date=row['acquired_at'][:7] if monthly else row['acquired_at'][:10]
@@ -221,4 +225,4 @@ def comparison_html(rows,config,workdir):
         state='Target met' if s['monthly_target_met'] else 'Pending / shortfall'
         lines.append('<tr>'+''.join('<td>'+html.escape(str(x))+'</td>' for x in [s['product'],s['month'],f"{s['qualifying_count']}/{s['target']}",*ratios,state])+'</tr>')
     rain_note=('<p>Product 04 official date KPI: gauge-only uncertainty lower bound, 50 evaluable rainy pixels, mean rain ≥1 mm, ≥50% passing pixels and ≥50% 25 km tile spread in one UTC hour. Raw rRMSE is reported separately. A KPI pass means the calculated lower bound is within 20%; it does not assert that measured product RMSE is within 20%. <a href="precipitation_uncertainty.json">Full product 04 evidence and decisions</a>.</p>' if rain else '')
-    return '<section><h2>Monthly operational KPI dates</h2><p>Five distinct dates per daily product, including hourly products; at least one qualifying date per North/Center/South. One passing hour qualifies an hourly date. Monthly products: one reference-supported month, retaining the coverage gate. Counts use thematic thresholds, not legacy reference-sample units or overall contractual acceptance. Whole-AOI scores describe sampled support, not every pixel.</p>'+rain_note+'<p><a href="kpi_dates.csv">Date detail</a> · <a href="kpi_monthly_summary.json">Monthly counts and exclusions</a> · <a href="kpi_rankings.csv">Passing-result metric and support rankings</a></p><p>Metric and pair-support ranks are independent within each product and month. Hourly products use their best passing hour per date and sub-AOI; no weighted score combines KPI value with support count.</p><table><tr><th>Product</th><th>Month</th><th>Distinct dates / target</th><th>Whole AOI</th><th>North</th><th>Center</th><th>South</th><th>Count + geographic target</th></tr>'+''.join(lines)+'</table></section>'
+    return '<section><h2>Monthly operational KPI dates</h2><p>Five distinct dates per daily product, including hourly products; at least one qualifying date per North/Center/South. One passing hour qualifies a date. Monthly products: one reference-supported month, retaining the coverage gate. Counts use thematic thresholds, not legacy reference-sample units or overall contractual acceptance. Whole-AOI scores describe sampled support, not every pixel.</p>'+rain_note+'<p>Additional per-date sub-AOI support gates: 30 matched pairs for S5-02-01 LST and 3 station-day pairs for S5-02-09 AOD. Product 04 retains its existing 50 evaluable rainy-pixel gate.</p><p><a href="kpi_dates.csv">Date detail</a> · <a href="kpi_monthly_summary.json">Monthly counts and exclusions</a> · <a href="kpi_rankings.csv">Passing-result metric and support rankings</a></p><p>Metric and pair-support ranks are independent within each product and month. Hourly products use their best passing hour per date and sub-AOI; no weighted score combines KPI value with support count.</p><table><tr><th>Product</th><th>Month</th><th>Distinct dates / target</th><th>Whole AOI</th><th>North</th><th>Center</th><th>South</th><th>Count + geographic target</th></tr>'+''.join(lines)+'</table></section>'

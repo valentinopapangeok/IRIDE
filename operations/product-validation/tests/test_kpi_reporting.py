@@ -80,3 +80,26 @@ class KPITests(unittest.TestCase):
    self.assertEqual(selected['2026-12-01','North']['value'],90)
    self.assertEqual(selected['2026-12-01','North']['operator'],'>=')
    self.assertEqual(selected['2026-12-02','North']['metric_rank'],2)
+
+ def test_lST_and_aod_subarea_minimum_support_gates(self):
+  lst={'product':'S5-02-01','delivery_id':'LST_20261001_V1','revision':'a',
+       'acquired_at':'2026-10-01T00:00:00Z','status':'PROCESSED','provenance':{},
+       'metrics':{'relative_rmse_pct':10,'n':60,'subareas':{
+        'North':{'relative_rmse_pct':5,'n':29},'Center':{'relative_rmse_pct':5,'n':30},
+        'South':{'relative_rmse_pct':5,'n':31}}}}
+  aod={'product':'S5-02-09','delivery_id':'AOD_20261001_V1','revision':'a',
+       'acquired_at':'2026-10-01T00:00:00Z','status':'PROCESSED','provenance':{},
+       'metrics':{'relative_rmse_pct':10,'n':6,'subareas':{
+        'North':{'relative_rmse_pct':10,'n':2},'Center':{'relative_rmse_pct':10,'n':3},
+        'South':{'relative_rmse_pct':10,'n':1}}}}
+  scores=daily_scores([lst,aod],self.cfg)
+  north_lst=next(r for r in scores if r['product']=='S5-02-01' and r['area']=='North')
+  center_lst=next(r for r in scores if r['product']=='S5-02-01' and r['area']=='Center')
+  north_aod=next(r for r in scores if r['product']=='S5-02-09' and r['area']=='North')
+  center_aod=next(r for r in scores if r['product']=='S5-02-09' and r['area']=='Center')
+  south_aod=next(r for r in scores if r['product']=='S5-02-09' and r['area']=='South')
+  self.assertIsNone(north_lst['passes']);self.assertEqual(north_lst['evaluation_status'],'INSUFFICIENT_PAIRS')
+  self.assertTrue(center_lst['passes'])
+  self.assertIsNone(north_aod['passes']);self.assertEqual(north_aod['evaluation_status'],'INSUFFICIENT_PAIRS')
+  self.assertTrue(center_aod['passes'])
+  self.assertIsNone(south_aod['passes']);self.assertEqual(south_aod['evaluation_status'],'INSUFFICIENT_PAIRS')
