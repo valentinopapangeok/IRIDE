@@ -11,4 +11,13 @@ The primary monthly report counts the union of qualifying sub-AOI dates. Whole-A
 
 `report/kpi_dates.csv` and `report/kpi_dates.json` retain per-date/per-area outcomes and evaluated/passing hour counts. `report/kpi_monthly_summary.json` records qualifying dates, regional denominators, missing/undefined/partial support, count and distribution checks. Hourly and station detail remain available separately.
 
+## Passing-result rankings
+
+The report also writes `report/kpi_rankings.csv`. Within each product and month it assigns two independent ordinal rankings to passing date/sub-AOI results:
+
+- `metric_rank`: the configured KPI metric, best first (`<=` metrics ascending; `>=` metrics descending).
+- `pair_support_rank`: paired sample count, descending. The count is reported alongside its support unit and is not treated as an independent-product acquisition count.
+
+No weighted composite blends metric value and sample count. For hourly products, a date/sub-AOI contributes its best passing hour by KPI value; ties use higher support count and then earlier UTC hour. Product 04 ranks the official adjusted lower passing-pixel fraction and records its evaluable rainy-pixel count, not the separate raw rRMSE. These ranks compare passing evidence and do not alter pass/fail status or monthly KPI counts.
+
 Thematic threshold success, adopted methodology, declared positional accuracy, legacy reference-sample bookkeeping and overall contractual acceptance are separate. Product 03's ERA5 reference-only conversion is explicitly adopted by the user on 21 October 2026. Its within-hour constant-DNI approximation and sensitivity evidence remain documented. Other products retain their existing processing/method status; report aggregation does not silently approve unresolved scientific assumptions. Quarterly reporting must show the three monthly results, without moving excess dates from one month into another.

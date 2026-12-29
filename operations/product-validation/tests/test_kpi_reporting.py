@@ -1,6 +1,6 @@
 import json,tempfile,unittest
 from pathlib import Path
-from s5validation.kpi_reporting import daily_scores,monthly_summary
+from s5validation.kpi_reporting import daily_scores,monthly_summary,passing_rankings
 ROOT=Path(__file__).resolve().parents[1]
 class KPITests(unittest.TestCase):
  def setUp(self):self.cfg=json.loads((ROOT/'config/validation.json').read_text())
@@ -41,3 +41,42 @@ class KPITests(unittest.TestCase):
    m=pair_areas(r)['North'];self.assertEqual(m['n'],2);self.assertGreater(m['relative_rmse_pct'],30)
    path.write_text('corrupt')
    with self.assertRaisesRegex(ValueError,'checksum'):pair_areas(r)
+
+ def test_passing_rankings_keep_metric_and_support_ranks_separate(self):
+  self.cfg['campaign']['start']='2026-12-01T00:00:00Z';self.cfg['campaign']['end']='2027-01-01T00:00:00Z'
+  def hourly(day,hour,area,f1,n):
+   return {'product':'S5-02-06','delivery_id':f'C_202612{day:02d}{hour:02d}_V1','revision':'a',
+           'acquired_at':f'2026-12-{day:02d}T{hour:02d}:00:00Z','status':'PROCESSED',
+           'metrics':{'f1':f1,'n':n,'subareas':{area:{'f1':f1,'n':n}}},'provenance':{}}
+  rows=[hourly(1,10,'North',.91,100),hourly(1,11,'North',.95,30),
+        hourly(2,10,'North',.90,200),hourly(2,11,'Center',.85,300)]
+  ranked=passing_rankings(rows,self.cfg)
+  selected={(r['date'],r['area']):r for r in ranked}
+  self.assertEqual(len(selected),3)
+  self.assertEqual(selected['2026-12-01','North']['hour_utc'],'2026-12-01T11:00:00+00:00')
+  self.assertEqual(selected['2026-12-01','North']['metric_rank'],1)
+  self.assertEqual(selected['2026-12-01','North']['pair_support_rank'],3)
+  self.assertEqual(selected['2026-12-02','Center']['pair_support_rank'],1)
+
+ def test_precipitation_ranks_official_fraction_highest_first(self):
+  import tempfile
+  self.cfg['campaign']['start']='2026-12-01T00:00:00Z';self.cfg['campaign']['end']='2027-01-01T00:00:00Z'
+  with tempfile.TemporaryDirectory() as temp:
+   workdir=Path(temp);(workdir/'report').mkdir()
+   hours=[]
+   for day,hour,passed,total in ((1,6,40,50),(1,7,90,100),(2,6,68,80)):
+    stamp=f'2026-12-{day:02d}T{hour:02d}:00:00+00:00'
+    hours.append({'hour':stamp,'area':'North','qualifies':True,
+                  'adjusted_lower_passing_pixels':passed,'evaluable_rainy_pixels':total,'tile_spread_fraction':1.0})
+   (workdir/'report/precipitation_uncertainty.json').write_text(json.dumps({'hours':hours}))
+   rows=[]
+   for day,hour in ((1,6),(1,7),(2,6)):
+    rows.append({'product':'S5-02-04','delivery_id':f'P_202612{day:02d}{hour:02d}_V1','revision':'a',
+                 'acquired_at':f'2026-12-{day:02d}T{hour:02d}:00:00Z','status':'PROCESSED',
+                 'metrics':{'relative_rmse_pct':10,'n':50,'subareas':{'North':{'relative_rmse_pct':10,'n':50}}},
+                 'provenance':{}})
+   ranked=passing_rankings(rows,self.cfg,workdir)
+   selected={(r['date'],r['area']):r for r in ranked}
+   self.assertEqual(selected['2026-12-01','North']['value'],90)
+   self.assertEqual(selected['2026-12-01','North']['operator'],'>=')
+   self.assertEqual(selected['2026-12-02','North']['metric_rank'],2)

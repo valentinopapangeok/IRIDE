@@ -133,6 +133,80 @@ def monthly_summary(data,config):
     return output
 
 
+def passing_rankings(rows,config,workdir=None):
+    """Rank passing date/sub-AOI results independently by KPI and pair support.
+
+    Hourly products contribute their best passing hour per date and sub-AOI.
+    Rankings are partitioned by product and month; no weighted composite is
+    formed between metric quality and sample count.
+    """
+    from .pipeline import parse_time
+    from .hourly_reporting import hourly_results
+
+    start=parse_time(config['campaign']['start']);end=parse_time(config['campaign']['end'])
+    selected=current_rows([r for r in rows if start<=parse_time(dict(r)['acquired_at'])<end])
+    records=[]
+    for score in hourly_results(selected,config,workdir):
+        product=score['product'];area=score['area']
+        if area not in AREAS[1:] or score.get('passes') is not True:continue
+        date=score['hour_start_utc'][:10];target=config['products'][product]['thematic_target']
+        value=score.get('metric_value');metric=score.get('metric');pairs=score.get('reference_pairs',0)
+        operator=target['operator'];threshold=target['value']
+        if product=='S5-02-04':
+            denominator=score.get('evaluable_rainy_pixels') or 0
+            if not denominator:continue
+            value=100.0*score.get('adjusted_lower_passing_pixels',0)/denominator
+            metric='adjusted_lower_passing_fraction_pct';pairs=denominator;operator='>=';threshold=50
+        if not isinstance(value,(int,float)) or not math.isfinite(value):continue
+        records.append({'product':product,'month':date[:7],'date':date,'area':area,'hour_utc':score['hour_start_utc'],
+                        'metric':metric,'value':value,'operator':operator,'threshold':threshold,
+                        'pairs':pairs,'support_unit':'evaluable_rainy_pixels' if product=='S5-02-04' else 'paired_samples'})
+
+    for row in selected:
+        product=row['product']
+        if product in HOURLY:continue
+        cfg=config['products'][product];target=cfg['thematic_target'];monthly=cfg['sample_unit']=='month'
+        metrics=decoded(row,'metrics');ready=row['status'] in ('DIAGNOSTIC','PROCESSED','COMPLETE')
+        area_metrics=({'Whole AOI':metrics,**metrics.get('subareas',{})} if monthly else pair_areas(row)) if ready else {}
+        if not area_metrics and ready and metrics:area_metrics={'Whole AOI':metrics,**metrics.get('subareas',{})}
+        candidate_areas=('Whole AOI',) if monthly else AREAS[1:]
+        for area in candidate_areas:
+            result=area_metrics.get(area,{})
+            value=result.get(target['metric']);pairs=result.get('n',0)
+            if not pairs or not isinstance(value,(int,float)) or not math.isfinite(value):continue
+            if evaluate_target(value,target['operator'],target['value'])!='PASS':continue
+            date=row['acquired_at'][:7] if monthly else row['acquired_at'][:10]
+            records.append({'product':product,'month':date[:7],'date':date,'area':area,'hour_utc':'',
+                            'metric':target['metric'],'value':value,'operator':target['operator'],
+                            'threshold':target['value'],'pairs':pairs,
+                            'support_unit':'station_day_pairs' if product=='S5-02-09' else 'paired_samples'})
+
+    # One row per passing date and sub-AOI. KPI value leads selection of the
+    # representative hour; pair count and UTC hour break exact metric ties.
+    best={}
+    for item in records:
+        key=(item['product'],item['date'],item['area']);current=best.get(key)
+        better=(current is None or
+                (item['value']<current['value'] if item['operator']=='<=' else item['value']>current['value']) or
+                (item['value']==current['value'] and item['pairs']>current['pairs']) or
+                (item['value']==current['value'] and item['pairs']==current['pairs'] and item['hour_utc']<current['hour_utc']))
+        if better:best[key]=item
+    grouped=defaultdict(list)
+    for item in best.values():grouped[item['product'],item['month']].append(item)
+    ranked=[]
+    for (product,month),items in sorted(grouped.items()):
+        operator=items[0]['operator']
+        metric_order=sorted(items,key=lambda r:((r['value'] if operator=='<=' else -r['value']),-r['pairs'],r['date'],r['area'],r['hour_utc']))
+        support_order=sorted(items,key=lambda r:(-r['pairs'],(r['value'] if operator=='<=' else -r['value']),r['date'],r['area'],r['hour_utc']))
+        metric_rank={};support_rank={}
+        for index,item in enumerate(metric_order):
+            metric_rank[id(item)]=(metric_rank[id(metric_order[index-1])] if index and item['value']==metric_order[index-1]['value'] else index+1)
+        for index,item in enumerate(support_order):
+            support_rank[id(item)]=(support_rank[id(support_order[index-1])] if index and item['pairs']==support_order[index-1]['pairs'] else index+1)
+        for item in items:ranked.append({**item,'metric_rank':metric_rank[id(item)],'pair_support_rank':support_rank[id(item)]})
+    return sorted(ranked,key=lambda r:(r['product'],r['month'],r['metric_rank'],r['pair_support_rank'],r['date'],r['area']))
+
+
 def comparison_html(rows,config,workdir):
     rain=None
     if not rows or any(r['product']=='S5-02-04' for r in rows):
@@ -140,10 +214,11 @@ def comparison_html(rows,config,workdir):
         rain=evaluate(config,workdir)
     data=daily_scores(rows,config,workdir);summary=monthly_summary(data,config);folder=Path(workdir)/'report'
     save_json(folder/'kpi_dates.json',data);write_csv(folder/'kpi_dates.csv',data);save_json(folder/'kpi_monthly_summary.json',summary)
+    write_csv(folder/'kpi_rankings.csv',passing_rankings(rows,config,workdir))
     lines=[]
     for s in summary:
         ratios=[f"{s['areas'][a]['passing']}/{s['areas'][a]['evaluated']}" for a in AREAS]
         state='Target met' if s['monthly_target_met'] else 'Pending / shortfall'
         lines.append('<tr>'+''.join('<td>'+html.escape(str(x))+'</td>' for x in [s['product'],s['month'],f"{s['qualifying_count']}/{s['target']}",*ratios,state])+'</tr>')
     rain_note=('<p>Product 04 official date KPI: gauge-only uncertainty lower bound, 50 evaluable rainy pixels, mean rain ≥1 mm, ≥50% passing pixels and ≥50% 25 km tile spread in one UTC hour. Raw rRMSE is reported separately. A KPI pass means the calculated lower bound is within 20%; it does not assert that measured product RMSE is within 20%. <a href="precipitation_uncertainty.json">Full product 04 evidence and decisions</a>.</p>' if rain else '')
-    return '<section><h2>Monthly operational KPI dates</h2><p>Five distinct dates per daily product, including hourly products; at least one qualifying date per North/Center/South. One passing hour qualifies an hourly date. Monthly products: one reference-supported month, retaining the coverage gate. Counts use thematic thresholds, not legacy reference-sample units or overall contractual acceptance. Whole-AOI scores describe sampled support, not every pixel.</p>'+rain_note+'<p><a href="kpi_dates.csv">Date detail</a> · <a href="kpi_monthly_summary.json">Monthly counts and exclusions</a></p><table><tr><th>Product</th><th>Month</th><th>Distinct dates / target</th><th>Whole AOI</th><th>North</th><th>Center</th><th>South</th><th>Count + geographic target</th></tr>'+''.join(lines)+'</table></section>'
+    return '<section><h2>Monthly operational KPI dates</h2><p>Five distinct dates per daily product, including hourly products; at least one qualifying date per North/Center/South. One passing hour qualifies an hourly date. Monthly products: one reference-supported month, retaining the coverage gate. Counts use thematic thresholds, not legacy reference-sample units or overall contractual acceptance. Whole-AOI scores describe sampled support, not every pixel.</p>'+rain_note+'<p><a href="kpi_dates.csv">Date detail</a> · <a href="kpi_monthly_summary.json">Monthly counts and exclusions</a> · <a href="kpi_rankings.csv">Passing-result metric and support rankings</a></p><p>Metric and pair-support ranks are independent within each product and month. Hourly products use their best passing hour per date and sub-AOI; no weighted score combines KPI value with support count.</p><table><tr><th>Product</th><th>Month</th><th>Distinct dates / target</th><th>Whole AOI</th><th>North</th><th>Center</th><th>South</th><th>Count + geographic target</th></tr>'+''.join(lines)+'</table></section>'
