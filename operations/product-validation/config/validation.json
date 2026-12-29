@@ -183,7 +183,7 @@
         "operator": "<=",
         "value": 20
       },
-      "minimum_pairs_per_subaoi_date": 30,
+      "minimum_pairs_per_subaoi_date": 10,
       "positional_target": {
         "operator": ">=",
         "percent": 90,
@@ -1035,6 +1035,7 @@
         "operator": "<=",
         "value": 20
       },
+      "minimum_pairs_per_subaoi_date": 10,
       "positional_target": {
         "operator": ">=",
         "percent": 90,

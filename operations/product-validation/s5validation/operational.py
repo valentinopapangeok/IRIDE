@@ -106,6 +106,28 @@ def execute(registry,config,base,workdir,client,product=None,as_of=None,max_scen
     dates={(i['product'],i['acquired_at']):i['delivery_id'] for i in found}
     entries={k:v for k,v in entries.items() if dates.get((v['product'],v['acquired_at']),v['delivery_id'])==v['delivery_id']}
     save_json(manifest,list(entries.values()))
+    # Publish useful results before any provider refresh can wait on remote data.
+    # Adapters only consume verified local references here; rows left pending are
+    # retryable after the refreshers populate the cache below.
+    print('Scoring against locally cached references before refreshing missing references',flush=True)
+    try:
+        summary['cache_first_processing']=run(
+            registry,config,base,workdir,products=selected_products,
+            identities={(d.product,d.delivery_id,d.revision) for d in queue})
+    except Exception as exc:
+        summary['cache_first_processing']={'status':'ERROR','reason':type(exc).__name__}
+        summary['errors'].append({'stage':'cache_first_validation','reason':type(exc).__name__})
+    save_json(workdir/'inventory'/'campaign_products.json',{'items':found,'errors':errors,'receipts':receipts})
+    summary['phase']='cache-first-results-published; refreshing missing references'
+    save_json(workdir/'inventory'/'operational_run.json',summary)
+    from .report import generate
+    try:
+        early_report=generate(registry,config,workdir,selected_products[0] if len(selected_products or [])==1 else None)
+        summary['cache_first_report']=str(early_report.resolve())
+        print(f'Cache-first KPI report: {early_report.resolve()}',flush=True)
+    except Exception as exc:
+        summary['errors'].append({'stage':'cache_first_report','reason':type(exc).__name__})
+        print(f'Cache-first report unavailable: {type(exc).__name__}',flush=True)
     thermal=[d for d in queue if config['products'][d.product]['adapter']=='landsat_l2']
     if thermal:
         try:
@@ -164,6 +186,7 @@ def execute(registry,config,base,workdir,client,product=None,as_of=None,max_scen
             if row['status']=='ERROR':summary['errors'].append({'product':row['product'],'stage':'validation','reason':row['reason']})
     summary['delivery_states']=states
     save_json(workdir/'inventory'/'campaign_products.json',{'items':found,'errors':errors,'receipts':receipts})
+    summary['phase']='complete'
     save_json(workdir/'inventory'/'operational_run.json',summary)
     print('IRIDE S5-02 OPERATIONAL VALIDATION')
     for key in ('deliveries_found','deliveries_selected','new','already_complete','production_downloaded','production_reused','references_downloaded','pending_configuration'):
