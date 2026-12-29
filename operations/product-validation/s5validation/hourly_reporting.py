@@ -152,7 +152,8 @@ def write_csv(path,data):
     if not data:return
     path.parent.mkdir(parents=True,exist_ok=True);temporary=path.with_suffix('.csv.part')
     with temporary.open('w',newline='',encoding='utf-8') as f:
-        writer=csv.DictWriter(f,fieldnames=list(data[0]));writer.writeheader();writer.writerows(data)
+        fields=list(dict.fromkeys(key for row in data for key in row))
+        writer=csv.DictWriter(f,fieldnames=fields);writer.writeheader();writer.writerows(data)
     temporary.replace(path)
 
 
